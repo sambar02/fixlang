@@ -11,8 +11,8 @@ pub fn convert_layout(
     let direction = detect_direction(text, layout, current_klid);
 
     let converted = match direction {
-        ConversionDirection::ToTarget => convert_to_target(text, layout, caps_lock_on),
-        ConversionDirection::ToEnglish => convert_to_english(text, layout),
+        ConversionDirection::ToTarget => convert_preserving_tokens(text, |tok| convert_to_target(tok, layout, caps_lock_on)),
+        ConversionDirection::ToEnglish => convert_preserving_tokens(text, |tok| convert_to_english(tok, layout)),
     };
 
     (converted, direction)
@@ -219,6 +219,79 @@ fn apply_greek_final_sigma(text: &str) -> String {
     out
 }
 
+/// تشخیص توکن‌هایی که نباید تغییر کنند (لینک، ایمیل، منشن، مسیر فایل و کد)
+fn is_protected_token(token: &str) -> bool {
+    let lower = token.to_ascii_lowercase();
+
+    // لینک‌ها
+    if lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("www.")
+        || lower.starts_with("ftp://")
+    {
+        return true;
+    }
+
+    // منشن‌ها (مثل @username)
+    if token.starts_with('@') && token.len() > 1 {
+        return true;
+    }
+
+    // کدهای داخل بک‌تیک (مثل `cargo`)
+    if token.starts_with('`') && token.ends_with('`') && token.len() >= 2 {
+        return true;
+    }
+
+    // ایمیل‌ها (مثل test@gmail.com)
+    if let Some(at_pos) = token.find('@') {
+        let domain = &token[at_pos + 1..];
+        if at_pos > 0 && domain.contains('.') && !domain.ends_with('.') {
+            return true;
+        }
+    }
+
+    // مسیرهای ویندوز (مثل C:\Users\...)
+    if token.len() > 3 && token.as_bytes()[1] == b':' && token.as_bytes()[2] == b'\\' {
+        return true;
+    }
+
+    false
+}
+
+/// اعمال تابع تبدیل روی متن با حفظ کامل فاصله‌ها، خط‌های جدید و توکن‌های محافظت‌شده
+pub fn convert_preserving_tokens<F>(input: &str, mut convert_fn: F) -> String
+where
+    F: FnMut(&str) -> String,
+{
+    let mut result = String::with_capacity(input.len());
+    let mut current_token = String::new();
+
+    for ch in input.chars() {
+        if ch.is_whitespace() {
+            if !current_token.is_empty() {
+                if is_protected_token(&current_token) {
+                    result.push_str(&current_token);
+                } else {
+                    result.push_str(&convert_fn(&current_token));
+                }
+                current_token.clear();
+            }
+            result.push(ch);
+        } else {
+            current_token.push(ch);
+        }
+    }
+
+    if !current_token.is_empty() {
+        if is_protected_token(&current_token) {
+            result.push_str(&current_token);
+        } else {
+            result.push_str(&convert_fn(&current_token));
+        }
+    }
+
+    result
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,4 +406,20 @@ mod tests {
         assert_eq!(dir2, ConversionDirection::ToEnglish);
         assert_eq!(to_en, "yz");
     }
+
+    #[test]
+fn test_protected_tokens_preserved() {
+    let input = "sghl https://github.com/sambar02 @ali test@gmail.com `rust`";
+    let output = convert_preserving_tokens(input, |word| {
+        if word == "sghl" {
+            "سلام".to_string()
+        } else {
+            word.to_string()
+        }
+    });
+    assert_eq!(
+        output,
+        "سلام https://github.com/sambar02 @ali test@gmail.com `rust`"
+    );
+}
 }

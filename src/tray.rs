@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-/// رویدادهای ممکن از منوی راست‌کلیک آیکون کنار ساعت
 #[derive(Debug, Clone)]
 pub enum TrayAction {
     SelectLanguage(String),
@@ -18,7 +17,6 @@ pub enum TrayAction {
     Exit,
 }
 
-/// مدیریت آیکون کنار ساعت و وضعیت تیک گزینه‌های منو
 pub struct TrayController {
     tray_icon: TrayIcon,
     lang_items: HashMap<String, CheckMenuItem>,
@@ -41,7 +39,7 @@ impl TrayController {
     ) -> Result<Self, String> {
         let menu = Menu::new();
 
-        // ۱. زیرمنوی انتخاب زبان فعال (هر ۸ زبان)
+        // 1. Active Language submenu (all 11 languages)
         let lang_submenu = Submenu::new("Active Language", true);
         let mut lang_items = HashMap::new();
         let mut lang_id_to_code = HashMap::new();
@@ -56,9 +54,11 @@ impl TrayController {
             lang_items.insert(layout.code.clone(), item);
         }
 
-        // ۲. گزینه‌های اتوماسیون و تنظیمات
+        // 2. Settings & Config submenu (quick toggles + advanced config.json)
+        let settings_submenu = Submenu::new("Settings & Config", true);
+
         let auto_switch_item = CheckMenuItem::new(
-            "Auto-Switch Windows Language",
+            "Auto-Switch Windows Keyboard",
             true,
             cfg.auto_switch_language,
             None,
@@ -70,41 +70,59 @@ impl TrayController {
             None,
         );
         let notif_item = CheckMenuItem::new(
-            "Status Tooltip Updates",
+            "Show Status Tooltips",
             true,
             cfg.show_notifications,
             None,
         );
-        let startup_item = CheckMenuItem::new("Run at Windows Startup", true, startup_enabled, None);
+        let startup_item = CheckMenuItem::new(
+            "Launch at Windows Startup",
+            true,
+            startup_enabled,
+            None,
+        );
+        let open_config_item = MenuItem::new("Open config.json (Advanced)", true, None);
+        let reload_config_item = MenuItem::new("Reload Config", true, None);
 
-        // ۳. مدیریت فایل تنظیمات
-        let open_config_item = MenuItem::new("Open config.json", true, None);
-        let reload_config_item = MenuItem::new("Reload config", true, None);
+        settings_submenu.append(&auto_switch_item).map_err(|e| e.to_string())?;
+        settings_submenu.append(&online_item).map_err(|e| e.to_string())?;
+        settings_submenu.append(&notif_item).map_err(|e| e.to_string())?;
+        settings_submenu.append(&startup_item).map_err(|e| e.to_string())?;
+        settings_submenu
+            .append(&PredefinedMenuItem::separator())
+            .map_err(|e| e.to_string())?;
+        settings_submenu.append(&open_config_item).map_err(|e| e.to_string())?;
+        settings_submenu.append(&reload_config_item).map_err(|e| e.to_string())?;
 
-        // ۴. کنترل اجرا
-        let suspend_item = CheckMenuItem::new("Suspend Hotkeys", true, false, None);
+        // 3. Shortcuts Guide submenu (read-only overview of active hotkeys)
+        let shortcuts_submenu = Submenu::new("Shortcuts Guide", true);
+        let hk_items = [
+            format!("Fix Text (Smart):  {}", cfg.hotkeys.layout_smart),
+            format!("Fix Last Word:  {}", cfg.hotkeys.layout_last_word),
+            format!("Fix Selection Only:  {}", cfg.hotkeys.layout_selection),
+            format!("Transliterate (Smart):  {}", cfg.hotkeys.translit_smart),
+            format!("Transliterate Selection:  {}", cfg.hotkeys.translit_selection),
+        ];
+        for label in hk_items {
+            let info_item = MenuItem::new(&label, false, None);
+            shortcuts_submenu.append(&info_item).map_err(|e| e.to_string())?;
+        }
+
+        // 4. Execution control
+        let suspend_item = CheckMenuItem::new("Pause Hotkeys", true, false, None);
         let exit_item = MenuItem::new("Exit FixLang", true, None);
 
-        // چیدمان نهایی منو
+        // Final clean menu layout
         menu.append(&lang_submenu).map_err(|e| e.to_string())?;
-        menu.append(&PredefinedMenuItem::separator())
-            .map_err(|e| e.to_string())?;
-        menu.append(&auto_switch_item).map_err(|e| e.to_string())?;
-        menu.append(&online_item).map_err(|e| e.to_string())?;
-        menu.append(&notif_item).map_err(|e| e.to_string())?;
-        menu.append(&startup_item).map_err(|e| e.to_string())?;
-        menu.append(&PredefinedMenuItem::separator())
-            .map_err(|e| e.to_string())?;
-        menu.append(&open_config_item).map_err(|e| e.to_string())?;
-        menu.append(&reload_config_item)
-            .map_err(|e| e.to_string())?;
+        menu.append(&settings_submenu).map_err(|e| e.to_string())?;
+        menu.append(&shortcuts_submenu).map_err(|e| e.to_string())?;
         menu.append(&PredefinedMenuItem::separator())
             .map_err(|e| e.to_string())?;
         menu.append(&suspend_item).map_err(|e| e.to_string())?;
         menu.append(&exit_item).map_err(|e| e.to_string())?;
 
         let icon = build_default_icon()?;
-        let tooltip = format!("FixLang — Active: {}", cfg.active_language.to_uppercase());
+        let tooltip = format!("FixLang - Active: {}", cfg.active_language.to_uppercase());
 
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -128,7 +146,6 @@ impl TrayController {
         })
     }
 
-    /// تبدیل شناسه آیتم کلیک‌شده به عملیات قابل فهم برای هسته برنامه
     pub fn resolve_action(&self, id: &MenuId) -> Option<TrayAction> {
         if let Some(code) = self.lang_id_to_code.get(id) {
             return Some(TrayAction::SelectLanguage(code.clone()));
@@ -160,7 +177,6 @@ impl TrayController {
         None
     }
 
-    /// همگام‌سازی تیک‌های منو و متن Tooltip با تنظیمات فعلی
     pub fn sync_state(&self, cfg: &AppConfig, startup_enabled: bool, suspended: bool) {
         for (code, item) in &self.lang_items {
             item.set_checked(code == &cfg.active_language);
@@ -173,20 +189,18 @@ impl TrayController {
 
         let status = if suspended { "PAUSED" } else { "ACTIVE" };
         let tooltip = format!(
-            "FixLang [{}] — Lang: {}",
+            "FixLang [{}] - Lang: {}",
             status,
             cfg.active_language.to_uppercase()
         );
         let _ = self.tray_icon.set_tooltip(Some(&tooltip));
     }
 
-    /// به‌روزرسانی سریع پیام وضعیت روی Tooltip آیکون کنار ساعت
     pub fn set_status_tooltip(&self, message: &str) {
         let _ = self.tray_icon.set_tooltip(Some(message));
     }
 }
 
-/// ساخت یک آیکون ۳۲×۳۲ آبی با حرف F درون حافظه (بدون نیاز به فایل خارجی)
 fn build_default_icon() -> Result<Icon, String> {
     let width = 32u32;
     let height = 32u32;
@@ -196,7 +210,6 @@ fn build_default_icon() -> Result<Icon, String> {
         for x in 0..width {
             let idx = ((y * width + x) * 4) as usize;
 
-            // پس‌زمینه آبی مدرن با گوشه‌های کمی گرد
             let in_corner = (x < 3 && y < 3)
                 || (x >= width - 3 && y < 3)
                 || (x < 3 && y >= height - 3)
@@ -207,7 +220,6 @@ fn build_default_icon() -> Result<Icon, String> {
                 continue;
             }
 
-            // رسم حرف F سفید در مرکز آیکون
             let is_f_stem = (9..=13).contains(&x) && (7..=25).contains(&y);
             let is_f_top = (9..=23).contains(&x) && (7..=11).contains(&y);
             let is_f_mid = (9..=20).contains(&x) && (14..=18).contains(&y);

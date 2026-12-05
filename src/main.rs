@@ -133,11 +133,12 @@ fn register_all_hotkeys(
     let pairs = [
         (&cfg.hotkeys.layout_smart, ConversionMode::LayoutSmart),
         (&cfg.hotkeys.layout_selection, ConversionMode::LayoutSelection),
+        (&cfg.hotkeys.layout_last_word, ConversionMode::LayoutLastWord),
         (&cfg.hotkeys.translit_smart, ConversionMode::TranslitSmart),
         (&cfg.hotkeys.translit_selection, ConversionMode::TranslitSelection),
     ];
 
-    let mut registered = Vec::with_capacity(4);
+    let mut registered = Vec::with_capacity(5);
     let mut map = HashMap::new();
 
     for (spec, mode) in pairs {
@@ -163,7 +164,7 @@ fn handle_conversion(
         return;
     };
 
-    let captured = match win_input::capture_text(mode.is_smart()) {
+    let captured = match if mode.is_last_word() { win_input::capture_last_word() } else { win_input::capture_text(mode.is_smart()) } {
         Ok(Some(data)) => data,
         Ok(None) => return,
         Err(e) => {

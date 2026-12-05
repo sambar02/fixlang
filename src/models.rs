@@ -53,6 +53,7 @@ pub enum ConversionMode {
     LayoutSmart,
     /// اصلاح کیبورد (دستی: فقط متن انتخاب‌شده، بدون تغییر زبان سیستم)
     LayoutSelection,
+    LayoutLastWord,
     /// تبدیل آوایی هیبریدی (هوشمند: کل متن + تغییر خودکار زبان سیستم)
     TranslitSmart,
     /// تبدیل آوایی هیبریدی (دستی: فقط متن انتخاب‌شده، بدون تغییر زبان سیستم)
@@ -62,10 +63,14 @@ pub enum ConversionMode {
 impl ConversionMode {
     /// آیا این حالت هوشمند است؟ (برای تصمیم‌گیری در مورد Ctrl+A و تغییر زبان سیستم)
     pub fn is_smart(self) -> bool {
-        matches!(self, Self::LayoutSmart | Self::TranslitSmart)
+        matches!(self, Self::LayoutSmart | Self::LayoutLastWord | Self::TranslitSmart)
     }
 
     /// آیا این حالت مربوط به تبدیل آوایی است؟
+    pub fn is_last_word(self) -> bool {
+        matches!(self, Self::LayoutLastWord)
+    }
+
     pub fn is_translit(self) -> bool {
         matches!(self, Self::TranslitSmart | Self::TranslitSelection)
     }
@@ -79,10 +84,16 @@ pub enum ConversionDirection {
 }
 
 /// تنظیمات کلیدهای میانبر (قابل ویرایش در config.json)
+fn default_layout_last_word() -> String {
+    "Shift+Alt+Q".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HotkeyConfig {
     pub layout_smart: String,
     pub layout_selection: String,
+    #[serde(default = "default_layout_last_word")]
+    pub layout_last_word: String,
     pub translit_smart: String,
     pub translit_selection: String,
 }
@@ -92,6 +103,7 @@ impl Default for HotkeyConfig {
         Self {
             layout_smart: "Alt+Q".to_string(),
             layout_selection: "Ctrl+Alt+Q".to_string(),
+            layout_last_word: default_layout_last_word(),
             translit_smart: "Alt+W".to_string(),
             translit_selection: "Ctrl+Alt+W".to_string(),
         }

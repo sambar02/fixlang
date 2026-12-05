@@ -108,6 +108,47 @@ pub fn capture_text(is_smart: bool) -> Result<Option<(String, Option<String>)>, 
 }
 
 /// جایگذاری متن اصلاح‌شده با Ctrl+V و بازیابی ایمن کلیپ‌بورد قبلی کاربر
+
+pub fn send_select_last_word() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LEFT, VK_SHIFT};
+    let inputs = [
+        make_key_input(VK_MENU, KEYEVENTF_KEYUP),
+        make_key_input(VK_CONTROL, KEYBD_EVENT_FLAGS(0)),
+        make_key_input(VK_SHIFT, KEYBD_EVENT_FLAGS(0)),
+        make_key_input(VK_LEFT, KEYBD_EVENT_FLAGS(0)),
+        make_key_input(VK_LEFT, KEYEVENTF_KEYUP),
+        make_key_input(VK_SHIFT, KEYEVENTF_KEYUP),
+        make_key_input(VK_CONTROL, KEYEVENTF_KEYUP),
+    ];
+    unsafe {
+        SendInput(&inputs, size_of::<INPUT>() as i32);
+    }
+}
+
+pub fn capture_last_word() -> Result<Option<(String, Option<String>)>, String> {
+    wait_for_alt_release();
+
+    let mut clipboard =
+        Clipboard::new().map_err(|e| format!("Failed to access clipboard: {e}"))?;
+    let previous = clipboard.get_text().ok();
+
+    let _ = clipboard.clear();
+    thread::sleep(Duration::from_millis(20));
+
+    send_select_last_word();
+    thread::sleep(Duration::from_millis(45));
+    send_ctrl_combo(VK_C);
+
+    if let Some(captured) = wait_for_clipboard_text(&mut clipboard, 280) {
+        return Ok(Some((captured, previous)));
+    }
+
+    if let Some(prev) = previous {
+        let _ = clipboard.set_text(prev);
+    }
+
+    Ok(None)
+}
 pub fn paste_and_restore(new_text: &str, previous_clipboard: Option<String>) -> Result<(), String> {
     let mut clipboard =
         Clipboard::new().map_err(|e| format!("Failed to access clipboard: {e}"))?;
