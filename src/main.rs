@@ -1,0 +1,392 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod config;
+mod converter;
+mod loader;
+mod models;
+mod translit;
+mod tray;
+mod win_input;
+mod win_lang;
+
+use global_hotkey::hotkey::{Code, HotKey, Modifiers};
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use loader::LayoutRegistry;
+use models::{AppConfig, ConversionDirection, ConversionMode};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use tray::{TrayAction, TrayController};
+use tray_icon::menu::MenuEvent;
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    DispatchMessageW, GetMessageW, KillTimer, PostQuitMessage, SetTimer, TranslateMessage, MSG,
+};
+
+/// نگهبان Mutex ویندوز برای جلوگیری از اجرای هم‌زمان دو نسخه از برنامه
+struct SingleInstanceGuard(HANDLE);
+
+impl SingleInstanceGuard {
+    fn acquire(name: &str) -> Result<Self, String> {
+        let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            let handle = CreateMutexW(None, false, PCWSTR(wide.as_ptr()))
+                .map_err(|e| format!("CreateMutexW failed: {e}"))?;
+
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                let _ = CloseHandle(handle);
+                return Err("FixLang is already running.".to_string());
+            }
+
+            Ok(Self(handle))
+        }
+    }
+}
+
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+fn parse_hotkey(spec: &str) -> Result<HotKey, String> {
+    let mut modifiers = Modifiers::empty();
+    let mut key_code: Option<Code> = None;
+
+    for raw_part in spec.split('+') {
+        let part = raw_part.trim().to_ascii_lowercase();
+        match part.as_str() {
+            "ctrl" | "control" => modifiers |= Modifiers::CONTROL,
+            "alt" => modifiers |= Modifiers::ALT,
+            "shift" => modifiers |= Modifiers::SHIFT,
+            "win" | "super" | "meta" => modifiers |= Modifiers::SUPER,
+            other => {
+                key_code = parse_key_code(other);
+                if key_code.is_none() {
+                    return Err(format!("Unsupported key '{raw_part}' in hotkey '{spec}'"));
+                }
+            }
+        }
+    }
+
+    let code = key_code.ok_or_else(|| format!("No main key found in hotkey '{spec}'"))?;
+    let mods = if modifiers.is_empty() {
+        None
+    } else {
+        Some(modifiers)
+    };
+    Ok(HotKey::new(mods, code))
+}
+
+fn parse_key_code(key: &str) -> Option<Code> {
+    match key {
+        "a" => Some(Code::KeyA),
+        "b" => Some(Code::KeyB),
+        "c" => Some(Code::KeyC),
+        "d" => Some(Code::KeyD),
+        "e" => Some(Code::KeyE),
+        "f" => Some(Code::KeyF),
+        "g" => Some(Code::KeyG),
+        "h" => Some(Code::KeyH),
+        "i" => Some(Code::KeyI),
+        "j" => Some(Code::KeyJ),
+        "k" => Some(Code::KeyK),
+        "l" => Some(Code::KeyL),
+        "m" => Some(Code::KeyM),
+        "n" => Some(Code::KeyN),
+        "o" => Some(Code::KeyO),
+        "p" => Some(Code::KeyP),
+        "q" => Some(Code::KeyQ),
+        "r" => Some(Code::KeyR),
+        "s" => Some(Code::KeyS),
+        "t" => Some(Code::KeyT),
+        "u" => Some(Code::KeyU),
+        "v" => Some(Code::KeyV),
+        "w" => Some(Code::KeyW),
+        "x" => Some(Code::KeyX),
+        "y" => Some(Code::KeyY),
+        "z" => Some(Code::KeyZ),
+        "f1" => Some(Code::F1),
+        "f2" => Some(Code::F2),
+        "f3" => Some(Code::F3),
+        "f4" => Some(Code::F4),
+        "f5" => Some(Code::F5),
+        "f6" => Some(Code::F6),
+        "f7" => Some(Code::F7),
+        "f8" => Some(Code::F8),
+        "f9" => Some(Code::F9),
+        "f10" => Some(Code::F10),
+        "f11" => Some(Code::F11),
+        "f12" => Some(Code::F12),
+        "space" => Some(Code::Space),
+        _ => None,
+    }
+}
+
+fn register_all_hotkeys(
+    manager: &GlobalHotKeyManager,
+    cfg: &AppConfig,
+) -> Result<(Vec<HotKey>, HashMap<u32, ConversionMode>), String> {
+    let pairs = [
+        (&cfg.hotkeys.layout_smart, ConversionMode::LayoutSmart),
+        (&cfg.hotkeys.layout_selection, ConversionMode::LayoutSelection),
+        (&cfg.hotkeys.translit_smart, ConversionMode::TranslitSmart),
+        (&cfg.hotkeys.translit_selection, ConversionMode::TranslitSelection),
+    ];
+
+    let mut registered = Vec::with_capacity(4);
+    let mut map = HashMap::new();
+
+    for (spec, mode) in pairs {
+        let hk = parse_hotkey(spec)?;
+        manager
+            .register(hk)
+            .map_err(|e| format!("Failed to register hotkey '{spec}': {e}"))?;
+        map.insert(hk.id(), mode);
+        registered.push(hk);
+    }
+
+    Ok((registered, map))
+}
+
+fn handle_conversion(
+    mode: ConversionMode,
+    registry: &LayoutRegistry,
+    cfg: &AppConfig,
+    tray: &TrayController,
+) {
+    let Some(layout) = registry.get(&cfg.active_language) else {
+        eprintln!("Active language '{}' not found.", cfg.active_language);
+        return;
+    };
+
+    let captured = match win_input::capture_text(mode.is_smart()) {
+        Ok(Some(data)) => data,
+        Ok(None) => return,
+        Err(e) => {
+            eprintln!("Capture error: {e}");
+            return;
+        }
+    };
+
+    let (original_text, prev_clipboard) = captured;
+    let caps_on = win_lang::is_caps_lock_on();
+    let current_klid = win_lang::get_active_window_klid();
+
+    let (converted, direction, status_tag) = if mode.is_translit() {
+        let (res, dir, used_online) =
+            translit::transliterate(&original_text, layout, cfg.online_translit);
+        let tag = if used_online {
+            "Translit (Online)"
+        } else {
+            "Translit (Offline)"
+        };
+        (res, dir, tag)
+    } else {
+        let (res, dir) =
+            converter::convert_layout(&original_text, layout, caps_on, current_klid.as_deref());
+        (res, dir, "Layout Fixed")
+    };
+
+    if let Err(e) = win_input::paste_and_restore(&converted, prev_clipboard) {
+        eprintln!("Paste error: {e}");
+        return;
+    }
+
+    // تغییر خودکار زبان سیستم فقط در حالت هوشمند (Smart) و نه در حالت انتخاب دستی (Selection)
+    if mode.is_smart() && cfg.auto_switch_language {
+        let target_klid = match direction {
+            ConversionDirection::ToTarget => layout.klid.as_str(),
+            ConversionDirection::ToEnglish => win_lang::EN_US_KLID,
+        };
+        if let Err(e) = win_lang::set_active_window_language(target_klid) {
+            eprintln!("Language switch warning: {e}");
+        }
+    }
+
+    if cfg.show_notifications {
+        let target_label = match direction {
+            ConversionDirection::ToTarget => layout.code.to_uppercase(),
+            ConversionDirection::ToEnglish => "EN".to_string(),
+        };
+        tray.set_status_tooltip(&format!("FixLang — {status_tag} -> {target_label}"));
+    }
+}
+
+fn main() {
+    let _instance_guard = match SingleInstanceGuard::acquire("Global\\FixLang_SingleInstance_Mutex")
+    {
+        Ok(guard) => guard,
+        Err(msg) => {
+            eprintln!("{msg}");
+            return;
+        }
+    };
+
+    let registry = match LayoutRegistry::load_all() {
+        Ok(reg) => reg,
+        Err(e) => {
+            eprintln!("Fatal layout load error: {e}");
+            return;
+        }
+    };
+
+    let mut cfg = match config::load_config(&registry) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Fatal config error: {e}");
+            return;
+        }
+    };
+
+    let mut startup_enabled = config::is_run_at_startup_enabled();
+    let mut suspended = false;
+
+    let manager = match GlobalHotKeyManager::new() {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("Failed to initialize GlobalHotKeyManager: {e}");
+            return;
+        }
+    };
+
+    let (mut registered_hotkeys, mut hotkey_map) = match register_all_hotkeys(&manager, &cfg) {
+        Ok(pair) => pair,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+
+    let tray = match TrayController::new(&registry, &cfg, startup_enabled) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Tray error: {e}");
+            return;
+        }
+    };
+
+    println!(
+        "FixLang running in System Tray | Active language: {}",
+        cfg.active_language
+    );
+
+    let busy = Arc::new(AtomicBool::new(false));
+    let hotkey_rx = GlobalHotKeyEvent::receiver();
+    let menu_rx = MenuEvent::receiver();
+
+    unsafe {
+        let timer_id = SetTimer(None, 0, 20, None);
+        let mut msg = MSG::default();
+
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+
+            // ۱. پردازش کلیک‌های منوی System Tray
+            while let Ok(menu_event) = menu_rx.try_recv() {
+                if let Some(action) = tray.resolve_action(&menu_event.id) {
+                    match action {
+                        TrayAction::SelectLanguage(code) => {
+                            cfg.active_language = code;
+                            let _ = config::save_config(&cfg);
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::ToggleAutoSwitch => {
+                            cfg.auto_switch_language = !cfg.auto_switch_language;
+                            let _ = config::save_config(&cfg);
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::ToggleOnlineTranslit => {
+                            cfg.online_translit = !cfg.online_translit;
+                            let _ = config::save_config(&cfg);
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::ToggleNotifications => {
+                            cfg.show_notifications = !cfg.show_notifications;
+                            let _ = config::save_config(&cfg);
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::ToggleStartup => {
+                            let next = !startup_enabled;
+                            if config::set_run_at_startup(next).is_ok() {
+                                startup_enabled = next;
+                                cfg.run_at_startup = next;
+                                let _ = config::save_config(&cfg);
+                            }
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::OpenConfig => {
+                            let _ = config::open_config_in_editor();
+                        }
+                        TrayAction::ReloadConfig => {
+                            if let Ok(reloaded) = config::load_config(&registry) {
+                                if !suspended {
+                                    let _ = manager.unregister_all(&registered_hotkeys);
+                                }
+                                if let Ok((new_hks, new_map)) =
+                                    register_all_hotkeys(&manager, &reloaded)
+                                {
+                                    registered_hotkeys = new_hks;
+                                    hotkey_map = new_map;
+                                    suspended = false;
+                                }
+                                cfg = reloaded;
+                                startup_enabled = config::is_run_at_startup_enabled();
+                                tray.sync_state(&cfg, startup_enabled, suspended);
+                            }
+                        }
+                        TrayAction::ToggleSuspend => {
+                            suspended = !suspended;
+                            if suspended {
+                                let _ = manager.unregister_all(&registered_hotkeys);
+                            } else if let Ok((new_hks, new_map)) =
+                                register_all_hotkeys(&manager, &cfg)
+                            {
+                                registered_hotkeys = new_hks;
+                                hotkey_map = new_map;
+                            }
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::Exit => {
+                            PostQuitMessage(0);
+                        }
+                    }
+                }
+            }
+
+            // ۲. پردازش کلیدهای میانبر سراسری
+            while let Ok(event) = hotkey_rx.try_recv() {
+                if !suspended && event.state == HotKeyState::Pressed {
+                    if let Some(&mode) = hotkey_map.get(&event.id) {
+                        if !busy.swap(true, Ordering::SeqCst) {
+                            handle_conversion(mode, &registry, &cfg, &tray);
+                            busy.store(false, Ordering::SeqCst);
+                        }
+                    }
+                }
+            }
+        }
+
+        if timer_id != 0 {
+            let _ = KillTimer(None, timer_id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_default_hotkeys() {
+        assert!(parse_hotkey("Alt+Q").is_ok());
+        assert!(parse_hotkey("Ctrl+Alt+Q").is_ok());
+        assert!(parse_hotkey("Alt+W").is_ok());
+        assert!(parse_hotkey("Ctrl+Alt+W").is_ok());
+        assert!(parse_hotkey("Invalid+Key999").is_err());
+    }
+}
