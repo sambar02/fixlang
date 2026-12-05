@@ -1,4 +1,14 @@
 <div align="center">
+**🌍 Languages:**
+**English** ·
+[🇮🇷 فارسی](docs/README.fa.md) ·
+[🇸🇦 العربية](docs/README.ar.md) ·
+[🇷🇺 Русский](docs/README.ru.md) ·
+[🇮🇱 עברית](docs/README.he.md) ·
+[🇬🇷 Ελληνικά](docs/README.el.md) ·
+[🇮🇳 हिन्दी](docs/README.hi.md) ·
+[🇫🇷 Français](docs/README.fr.md) ·
+[🇩🇪 Deutsch](docs/README.de.md)
 
 # ⚡ FixLang
 
