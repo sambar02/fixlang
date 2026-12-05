@@ -2,16 +2,23 @@
 
 <img src="../assets/banner.jpg" alt="FixLang Banner" width="100%" />
 
-**ðŸŒ Ø²Ù…Ø§Ù†Û•Ú©Ø§Ù†:**
-[ðŸ‡¬ðŸ‡§ English](../README.md) Â· [ðŸ‡®ðŸ‡· ÙØ§Ø±Ø³ÛŒ](README.fa.md) Â· [ðŸ‡¸ðŸ‡¦ Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©](README.ar.md) Â· [ðŸ‡·ðŸ‡º Ð ÑƒÑÑÐºÐ¸Ð¹](README.ru.md) Â· [ðŸ‡®ðŸ‡± ×¢×‘×¨×™×ª](README.he.md) Â· [ðŸ‡¬ðŸ‡· Î•Î»Î»Î·Î½Î¹ÎºÎ¬](README.el.md) Â· [ðŸ‡®ðŸ‡³ à¤¹à¤¿à¤¨à¥à¤¦à¥€](README.hi.md) Â· [ðŸ‡«ðŸ‡· FranÃ§ais](README.fr.md) Â· [ðŸ‡©ðŸ‡ª Deutsch](README.de.md) Â· [ðŸ‡¹ðŸ‡· TÃ¼rkÃ§e](README.tr.md) Â· [ðŸ‡ºðŸ‡¦ Ð£ÐºÑ€Ð°Ñ—Ð½ÑÑŒÐºÐ°](README.uk.md) Â· **ðŸ‡®ðŸ‡¶ Ú©ÙˆØ±Ø¯ÛŒ**
+**🌍 زمانەکان:** [🇬🇧 English](../README.md) · [🇮🇷 فارسی](README.fa.md) · [🇸🇦 العربية](README.ar.md) · [🇷🇺 Русский](README.ru.md) · [🇮🇱 עברית](README.he.md) · [🇬🇷 Ελληνικά](README.el.md) · [🇮🇳 हिन्दी](README.hi.md) · [🇫🇷 Français](README.fr.md) · [🇩🇪 Deutsch](README.de.md) · [🇹🇷 Türkçe](README.tr.md) · [🇺🇦 Українська](README.uk.md) · **🇮🇶 کوردی**
 
-# âš¡ FixLang (ÙÛŒÚ©Ø³â€ŒÙ„Û•Ù†Ú¯)
+# ⚡ FixLang
 
-### Ú†ÛŒØªØ± Ø¯Û•Ù‚ÛŒ Ù‡Û•ÚµÛ• Ù…Û•Ø³Ú•Û•ÙˆÛ•! Ø¨Û• ÛŒÛ•Ú© Ø¯ÙˆÚ¯Ù…Û• Ú©ÛŒØ¨Û†Ø±Ø¯Û•Ú©Û•Øª Ú†Ø§Ú© Ø¨Ú©Û•.
+### چیتر دەقی هەڵە مەسڕەوە! بە یەک دوگمە کیبۆردەکەت چاک بکە.
 
-**Ø¦Ø§Ù…Ø±Ø§Ø²ÛŽÚ©ÛŒ Ø²ÛŒØ±Û•Ú©ØŒ Ø®ÛŽØ±Ø§ Ùˆ Ù¾Û†Ø±ØªÛ•Ø¨Úµ Ø¨Û† ÙˆÛŒÙ†Ø¯Û†Ø² (Ù†ÙˆÙˆØ³Ø±Ø§Ùˆ Ø¨Û• Rust) Ø¨Û† Ú†Ø§Ú©Ú©Ø±Ø¯Ù†Û•ÙˆÛ•ÛŒ Ø®ÛŽØ±Ø§ÛŒ Ù†ÙˆÙˆØ³ÛŒÙ†ÛŒ Ù‡Û•ÚµÛ• Ùˆ Ú¯Û†Ú•ÛŒÙ†ÛŒ Ù„Ø§ØªÛŒÙ†ÛŒ Ø¨Û† Ú©ÙˆØ±Ø¯ÛŒ Ø³Û†Ø±Ø§Ù†ÛŒ (Ø¦Û†Ù†Ù„Ø§ÛŒÙ† + Ø¦Û†ÙÙ„Ø§ÛŒÙ†).**
+**ئامرازێکی زیرەک، خێرا و پۆرتەبڵ بۆ ویندۆز (بە Rust) بۆ چاککردنەوەی خێرای کیبۆرد و گۆڕینی لاتینی لە ١١ زماندا بێ دامەزراندن.**
 
-### ðŸ‘‡ [Ø¯Ø§Ú¯Ø±ØªÙ†ÛŒ FixLang-Windows-x64.exe (Ø¨ÛŽ Ù¾ÛŽÙˆÛŒØ³ØªÛŒ Ø¨Û• Ø¯Ø§Ù…Û•Ø²Ø±Ø§Ù†Ø¯Ù†)](https://github.com/sambar02/fixlang/releases/latest) ðŸ‘‡
+[![GitHub Release](https://img.shields.io/github/v/release/sambar02/fixlang?style=for-the-badge&color=2563EB&label=Download)](https://github.com/sambar02/fixlang/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/sambar02/fixlang/total?style=for-the-badge&color=10B981)](https://github.com/sambar02/fixlang/releases)
+[![Size](https://img.shields.io/badge/Size-~1.6%20MB-F59E0B?style=for-the-badge)](https://github.com/sambar02/fixlang/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows)](https://github.com/sambar02/fixlang/releases/latest)
+[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-000000?style=for-the-badge&logo=rust)](https://www.rust-lang.org/)
+
+### 👇 [**داگرتنی FixLang-Windows-x64.exe (بێ پێویستی بە دامەزراندن)**](https://github.com/sambar02/fixlang/releases/latest) 👇
+
+*کارکردنی بێدەنگ لە تەنیشت کاتژمێر • ~0% CPU • سەرچاوە کراوە*
 
 </div>
 
@@ -19,17 +26,115 @@
 
 <div dir="rtl">
 
-## ðŸš€ Ø¯Û•Ø³ØªÙ¾ÛŽÚ©Ø±Ø¯Ù†ÛŒ Ø®ÛŽØ±Ø§
-1. ÙØ§ÛŒÙ„ÛŒ [`FixLang-Windows-x64.exe`](https://github.com/sambar02/fixlang/releases/latest) Ø¯Ø§Ø¨Ú¯Ø±Û• Ùˆ Ø¨ÛŒÚ©Û•Ø±Û•ÙˆÛ•.
-2. Ø¨Û•Ø±Ù†Ø§Ù…Û•Ú©Û• Ù„Û• ØªÛ•Ù†ÛŒØ´Øª Ú©Ø§ØªÚ˜Ù…ÛŽØ±ÛŒ ÙˆÛŒÙ†Ø¯Û†Ø² (Ø¦Ø§ÛŒÚ©Û†Ù†ÛŒ Ø´ÛŒÙ†ÛŒ **F**) Ú©Ø§Ø± Ø¯Û•Ú©Ø§Øª Ùˆ Ø²Ù…Ø§Ù†ÛŒ Ú©ÛŒØ¨Û†Ø±Ø¯Û•Ú©Û•Øª Ø®Û†Ú©Ø§Ø±Ø§Ù†Û• Ø¯Û•Ù†Ø§Ø³ÛŽØªÛ•ÙˆÛ•.
+## 😤 کێشەی هەموو بەکارهێنەرێکی دووزمانە
 
-## âŒ¨ï¸ Ú©ÙˆØ±ØªÚ©Ø±Ø§ÙˆÛ• Ø³Û•Ø±Û•Ú©ÛŒÛŒÛ•Ú©Ø§Ù†
+نامەیەکی تەواو دەنوسیت و دەبینیت بە هەڵە `sghl` نوسراوە چونکە کیبۆردەکەت لەسەر زمانی هەڵە بووە.
 
-| Ú©ÙˆØ±ØªÚ©Ø±Ø§ÙˆÛ• | Ø¯Û†Ø® | Ú©Ø§Ø±Ú©Ø±Ø¯Ù† | Ú¯Û†Ú•ÛŒÙ†ÛŒ Ø®Û†Ú©Ø§Ø±ÛŒ Ø²Ù…Ø§Ù† |
+سڕینەوە و نوسینەوە کاتت دەگرێت و بەرنامە قورسەکان ١٥٠ مێگابایت ڕام دەخۆن.
+
+**FixLang لە ٠.١ چرکەدا چارەسەری دەکات:**
+1. **`Alt + Q`** دابگرە — دەقەکە چاک دەبێت **و** زمانی ویندۆزیش خۆکارانە دەگۆڕێت.
+2. **`Alt + W`** دابگرە — بە لاتینی بنوسە (`slaw`) و بیگۆڕە بۆ کوردی (**گوگڵ + ئۆفلاین**).
+
+---
+
+## ✨ بۆچی FixLang؟
+
+| تایبەتمەندی | ⚡ FixLang (Rust) | ئامرازە ئاساییەکان |
+| :--- | :---: | :--- |
+| **قەبارەی فایل** | **~1.6 MB** (تەنها یەک `.exe`) | 40 MB – 150 MB+ |
+| **دامەزراندن** | **نەخێر** (100% پۆرتەبڵ) | دامەزرێنەری قورس |
+| **ناسینەوەی خۆکار** | **بەڵێ** (Windows KLIDs) | ڕێکخستنی دەستی |
+| **گۆڕینی لاتینی** | **ئۆنلاین + ئۆفلاین** | زۆربەی کات نییە |
+| **گۆڕینی خۆکاری زمان** | **بەڵێ** (Win32 API) | ناجێگیر |
+| **بەکارهێنانی CPU** | **~0.0%** (Native Event Loop) | بەکارهێنانی زۆری RAM |
+
+---
+
+## 🚀 دەستپێکردنی خێرا لە ٣٠ چرکەدا
+
+1. فایلی [`FixLang-Windows-x64.exe`](https://github.com/sambar02/fixlang/releases/latest) **دابگرە**.
+2. **دووجار کرتەی لێ بکە** — ئایکۆنی شینی **`F`** لە تەنیشت کاتژمێر دەردەکەوێت.
+3. لە هەر بەرنامەیەک **بنوسە** و کورتکراوەکان بەکاربهێنە.
+
+---
+
+## ⌨️ کورتکراوە سەرەکییەکان
+
+| کورتکراوە | دۆخ | کارکردن | گۆڕینی خۆکاری زمان؟ |
 | :--- | :--- | :--- | :---: |
-| **`Alt + Q`** | **Ú†Ø§Ú©Ú©Ø±Ø¯Ù†ÛŒ Ú©ÛŒØ¨Û†Ø±Ø¯ (Ø²ÛŒØ±Û•Ú©)** | Ø¯Û•Ù‚ÛŒ Ø¯ÛŒØ§Ø±ÛŒÚ©Ø±Ø§Ùˆ ÛŒØ§Ù† Ù‡Û•Ù…ÙˆÙˆ Ø®Ø§Ù†Û•Ú©Û• Ú†Ø§Ú© Ø¯Û•Ú©Ø§ØªÛ•ÙˆÛ• | âœ… Ø¨Û•ÚµÛŽ |
-| **`Ctrl + Alt + Q`** | **Ú†Ø§Ú©Ú©Ø±Ø¯Ù†ÛŒ Ú©ÛŒØ¨Û†Ø±Ø¯ (Ø¯ÛŒØ§Ø±ÛŒÚ©Ø±Ø§Ùˆ)** | ØªÛ•Ù†Ù‡Ø§ Ø¯Û•Ù‚ÛŒ Ø¯ÛŒØ§Ø±ÛŒÚ©Ø±Ø§Ùˆ Ú†Ø§Ú© Ø¯Û•Ú©Ø§ØªÛ•ÙˆÛ• | âŒ Ù†Û•Ø®ÛŽØ± |
-| **`Alt + W`** | **Ù„Ø§ØªÛŒÙ†ÛŒ Ø¨Û† Ú©ÙˆØ±Ø¯ÛŒ (Ø²ÛŒØ±Û•Ú©)** | Ú¯Û†Ú•ÛŒÙ†ÛŒ `slaw` âž” `Ø³ÚµØ§Ùˆ` (Ú¯ÙˆÚ¯Úµ + Ø¦Û†ÙÙ„Ø§ÛŒÙ†) | âœ… Ø¨Û•ÚµÛŽ |
-| **`Ctrl + Alt + W`** | **Ù„Ø§ØªÛŒÙ†ÛŒ Ø¨Û† Ú©ÙˆØ±Ø¯ÛŒ (Ø¯ÛŒØ§Ø±ÛŒÚ©Ø±Ø§Ùˆ)** | ØªÛ•Ù†Ù‡Ø§ Ø¯Û•Ù‚ÛŒ Ø¯ÛŒØ§Ø±ÛŒÚ©Ø±Ø§Ùˆ Ø¯Û•Ú¯Û†Ú•ÛŽØª | âŒ Ù†Û•Ø®ÛŽØ± |
+| `Alt + Q` | **چاککردنی کیبۆرد (زیرەک)** | دەقی دیاریکراو یان هەموو خانەکە چاک دەکات | ✅ **بەڵێ** |
+| `Ctrl + Alt + Q` | **چاککردنی کیبۆرد (دیاریکراو)** | *تەنها* دەقی دیاریکراو چاک دەکات | ❌ **نەخێر** |
+| `Alt + W` | **لاتینی بۆ کوردی (زیرەک)** | slaw ➔ سڵاو (ئۆنلاین + ئۆفلاین) | ✅ **بەڵێ** |
+| `Ctrl + Alt + W` | **لاتینی بۆ کوردی (دیاریکراو)** | *تەنها* دەقی دیاریکراو دەگۆڕێت | ❌ **نەخێر** |
+
+> 💡 **تێبینی:** کرتەی ڕاست لە ئایکۆنەکە بکە ← **Open `config.json`** ← گۆڕینی کورتکراوە ← **Reload config**.
+
+---
+
+## 🌍 ڕێنمایی ١١ زمانی ناوخۆیی
+
+FixLang پشتگیری **١١ زمان** دەکات. هەرکات ویستت لە **Tray Icon ← Active Language** بیگۆڕە.
+
+| Language | Code | Layout Fix (`Alt + Q`) | Transliteration (`Alt + W`) | Smart Features |
+| :--- | :---: | :--- | :--- | :--- |
+| **🇮🇷 Persian (Farsi)** | `fa` | `sghl` ➔ `سلام` | `salam chetori` ➔ `سلام چطوری` | Full Shift/CapsLock + ZWNJ handling |
+| **🇸🇦 Arabic** | `ar` | `sghl` ➔ `سلام` | `marhaba` ➔ `مرحبا` | Ligatures (`لا`) + Arabizi support |
+| **🇷🇺 Russian** | `ru` | `ghbdtn` ➔ `привет` | `privet` ➔ `привет` | Multi-char phonetic rules (`shch`, `zh`) |
+| **🇮🇱 Hebrew** | `he` | `akuo` ➔ `שלום` | `shalom` ➔ `שלום` | Smart CapsLock-safe mapping |
+| **🇬🇷 Greek** | `el` | `kalhmera` ➔ `καλημερα` | `kalimera` ➔ `καλημέρα` | Automatic final sigma (`ς`) rules |
+| **🇮🇳 Hindi** | `hi` | InScript QWERTY ➔ देवनागरी | `namaste` ➔ `नमस्ते` | Devanagari phonetic + layout mapping |
+| **🇫🇷 French (AZERTY)** | `fr` | `qzerty` ↔ `azerty` | Hybrid Latin/Accent support | Native KLID-aware AZERTY ↔ QWERTY |
+| **🇩🇪 German (QWERTZ)** | `de` | `zour` ↔ `your` | Hybrid Latin/Umlaut support | Native KLID-aware QWERTZ ↔ QWERTY |
+| **🇹🇷 Turkish (Q)** | `tr` | `i[,.;` ➔ `ığöçş` | `sh` ➔ `ş`, `ch` ➔ `ç` | Turkish Q ↔ QWERTY + `İ`/`ı` handling |
+| **🇺🇦 Ukrainian** | `uk` | `ghbdsn` ➔ `привіт` | `pryvit` ➔ `привіт` | Full Cyrillic + `ї`, `є`, `ґ` support |
+| **🇮🇶 Kurdish Sorani** | `ckb` | `sghl` ➔ `سڵاو` | `slaw` ➔ `سڵاو` | RTL Sorani layout + phonetic mapping |
+
+<details>
+<summary><b>📖 کرتە بکە بۆ بینینی نموونەکان</b></summary>
+
+1. **هەموو ڕستەکە (`Alt + Q`):** بە یەک دوگمە ڕستە هەڵەکە چاک بکە.
+2. **تەنها یەک وشە (`Ctrl + Alt + Q`):** وشەکە دیاری بکە و `Ctrl + Alt + Q` دابگرە.
+3. **لاتینی (`Alt + W`):** `slaw` بنوسە و `Alt + W` دابگرە ➔ `سڵاو`.
+
+</details>
+
+---
+
+## ⚙️ ڕێکخستنەکان
+
+کرتەی ڕاست لە **FixLang (`F`)** بکە:
+
+* **Active Language:** گۆڕینی خێرا لە نێوان ١١ زماندا.
+* **Auto-Switch Windows Language:** چالاک/ناچالاک کردنی گۆڕینی خۆکاری زمان.
+* **Online Transliteration (Google):** دۆخی ئۆنلاین+ئۆفلاین یان ١٠٠٪ ئۆفلاین.
+* **Run at Windows Startup:** کارپێکردنی خۆکار لەگەڵ ویندۆز.
+* **Suspend Hotkeys:** ڕاگرتنی کاتی (بۆ یارییەکان نایابە).
+* **Open / Reload `config.json`:** گۆڕینی ڕێکخستنەکان بە خێرایی.
+
+---
+
+## 🛠️ دروستکردن لە سۆرس کۆدەوە
+
+تەنها پێویستت بە [Rust](https://www.rust-lang.org/tools/install) هەیە:
+
+```bash
+git clone https://github.com/sambar02/fixlang.git
+cd fixlang
+cargo test
+cargo build --release
+```
+
+</div>
+
+---
+
+<div align="center" dir="rtl">
+
+### ⭐ ئەگەر FixLang سوودی هەبوو، ئەستێرەیەک (Star) بدە بە پڕۆژەکە!
+
+تەنها ١ چرکە دەخایەنێت و یارمەتی بەکارهێنەرانی تر دەدات.
+
+[![Star History](https://img.shields.io/github/stars/sambar02/fixlang?style=social)](https://github.com/sambar02/fixlang)
 
 </div>
