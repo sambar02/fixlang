@@ -1,0 +1,36 @@
+﻿name: Build & Release Windows Binary
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Rename binary for release
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem .\target\release\*.exe | Select-Object -First 1
+          Copy-Item $exe.FullName .\FixLang-Windows-x64.exe
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FixLang-Windows-x64.exe
