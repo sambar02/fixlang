@@ -5,7 +5,7 @@
 **🌍 Languages:** **English** · [🇮🇷 فارسی](docs/README.fa.md) · [🇸🇦 العربية](docs/README.ar.md) · [🇷🇺 Русский](docs/README.ru.md) · [🇮🇱 עברית](docs/README.he.md) · [🇬🇷 Ελληνικά](docs/README.el.md) · [🇮🇳 हिन्दी](docs/README.hi.md) · [🇫🇷 Français](docs/README.fr.md) · [🇩🇪 Deutsch](docs/README.de.md)
 
 # ⚡ FixLang
-
+<img src="assets/logo.png" alt="FixLang Logo" width="120" />
 ### Smart. Blazing-Fast. Flawless. Fix Mistyped Keyboard Layouts in One Keystroke.
 
 **An intelligent, zero-friction Windows utility engineered in Rust to solve bilingual typing errors permanently—combining instant layout correction, smart OS language switching, and hybrid phonetic transliteration across 8 languages.**
