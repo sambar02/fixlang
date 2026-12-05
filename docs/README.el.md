@@ -1,4 +1,6 @@
-﻿<div align="center">
+<div align="center">
+
+<img src="../assets/banner.jpg" alt="FixLang Banner" width="100%" />
 
 **🌍 Γλώσσες:**
 [🇬🇧 English](../README.md) · [🇮🇷 فارسی](README.fa.md) · [🇸🇦 العربية](README.ar.md) · [🇷🇺 Русский](README.ru.md) · [🇮🇱 עברית](README.he.md) · **🇬🇷 Ελληνικά** · [🇮🇳 हिन्दी](README.hi.md) · [🇫🇷 Français](README.fr.md) · [🇩🇪 Deutsch](README.de.md)

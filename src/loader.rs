@@ -10,6 +10,10 @@ const RAW_LAYOUTS: &[(&str, &str)] = &[
     ("hi", include_str!("../layouts/hi.json")),
     ("fr", include_str!("../layouts/fr.json")),
     ("de", include_str!("../layouts/de.json")),
+    ("tr", include_str!("../layouts/tr.json")),
+    ("uk", include_str!("../layouts/uk.json")),
+    ("ckb", include_str!("../layouts/ckb.json")),
+    
 ];
 
 /// مخزن نگهداری تمام چیدمان‌های زبان بارگذاری‌شده در حافظه
@@ -50,6 +54,8 @@ impl LayoutRegistry {
         list.sort_by(|a, b| a.code.cmp(&b.code));
         list
     }
+
+    
 }
 
 #[cfg(test)]
@@ -62,7 +68,7 @@ mod tests {
         let registry = LayoutRegistry::load_all().expect("All 8 layouts must load without error");
         let expected_codes = ["fa", "ar", "ru", "he", "el", "hi", "fr", "de"];
 
-        assert_eq!(registry.all_sorted().len(), 8);
+        assert_eq!(registry.all_sorted().len(), 11);
 
         for code in expected_codes {
             let layout = registry
