@@ -104,6 +104,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_theme() -> String {
+    "system".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AppConfig {
     pub active_language: String,
@@ -115,6 +119,8 @@ pub struct AppConfig {
     pub run_at_startup: bool,
     #[serde(default = "default_true")]
     pub smart_popup: bool,
+    #[serde(default = "default_theme")]
+    pub theme: String,
     pub hotkeys: HotkeyConfig,
 }
 
@@ -128,6 +134,7 @@ impl Default for AppConfig {
             show_notifications: true,
             run_at_startup: false,
             smart_popup: true,
+            theme: default_theme(),
             hotkeys: HotkeyConfig::default(),
         }
     }

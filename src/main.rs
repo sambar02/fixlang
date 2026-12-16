@@ -240,6 +240,11 @@ fn sync_watcher(watcher: &mut KeyWatcher, cfg: &AppConfig, suspended: bool) {
 }
 
 fn main() {
+    unsafe {
+        let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
+    }
     let _instance_guard = match SingleInstanceGuard::acquire("Global\\FixLang_SingleInstance_Mutex")
     {
         Ok(guard) => guard,
@@ -294,9 +299,10 @@ fn main() {
 
     let dashboard = DashboardWindow::new(&registry, &cfg, startup_enabled).ok();
     if let Some(ref d) = dashboard {
-        d.show(&cfg, startup_enabled);
+        d.show(&cfg, startup_enabled, suspended);
     }
-    let popup = SuggestionPopup::new().ok();
+    ui::apply_windows_menu_theme(&cfg.theme);
+    let popup = SuggestionPopup::new(ui::resolve_is_dark(&cfg.theme)).ok();
     let mut watcher = KeyWatcher::new();
     sync_watcher(&mut watcher, &cfg, suspended);
 
@@ -318,7 +324,7 @@ fn main() {
                     match action {
                         TrayAction::OpenDashboard => {
                             if let Some(ref d) = dashboard {
-                                d.show(&cfg, startup_enabled);
+                                d.show(&cfg, startup_enabled, suspended);
                             }
                         }
                         TrayAction::SelectLanguage(code) => {
@@ -429,8 +435,15 @@ fn main() {
                         .get(&cfg.active_language)
                         .map(String::as_str);
                     if let Some(layout) = registry.get_resolved(&cfg.active_language, variant_id) {
-                        let caps_on = win_lang::is_caps_lock_on();
                         let current_klid = win_lang::get_active_window_klid();
+                        let already_on_target = current_klid.as_deref().map_or(false, |k| {
+                            k.eq_ignore_ascii_case(&layout.klid)
+                                || layout.variants.iter().any(|v| k.eq_ignore_ascii_case(&v.klid))
+                        });
+                        if already_on_target {
+                            continue;
+                        }
+                        let caps_on = win_lang::is_caps_lock_on();
                         let analysis =
                             analyze_word(&ev.word, &layout, caps_on, current_klid.as_deref());
                         if analysis.is_suspicious {
@@ -485,6 +498,30 @@ fn main() {
                         DashboardEvent::OpenConfigFile => {
                             let _ = config::open_config_in_editor();
                         }
+                        DashboardEvent::OpenWebDemo => {
+                            let local_demo = std::path::Path::new("web/index.html");
+                            let target = if local_demo.exists() {
+                                local_demo
+                                    .canonicalize()
+                                    .map(|p| p.to_string_lossy().into_owned())
+                                    .unwrap_or_else(|_| "web\\index.html".to_string())
+                            } else {
+                                "https://github.com/sambar02/FixLang".to_string()
+                            };
+                            let _ = std::process::Command::new("cmd")
+                                .args(["/C", "start", "", &target])
+                                .spawn();
+                        }
+                        DashboardEvent::ChangeTheme(mode) => {
+                            cfg.theme = mode;
+                            let _ = config::save_config(&cfg);
+                            ui::apply_windows_menu_theme(&cfg.theme);
+                            if let Some(ref p) = popup {
+                                p.set_dark_mode(ui::resolve_is_dark(&cfg.theme));
+                            }
+                            d.sync_from_config(&cfg, startup_enabled, suspended);
+                            d.set_status("Theme updated!");
+                        }
                         DashboardEvent::ApplySettings {
                             active_language,
                             variant_id,
@@ -493,7 +530,9 @@ fn main() {
                             show_notifications,
                             smart_popup,
                             run_at_startup,
+                            theme,
                         } => {
+                            cfg.theme = theme;
                             cfg.active_language = active_language.clone();
                             if let Some(vid) = variant_id {
                                 cfg.active_variants.insert(active_language, vid);

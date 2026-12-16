@@ -171,28 +171,55 @@ pub fn paste_and_restore(new_text: &str, previous_clipboard: Option<String>) -> 
 }
 
 
-/// Erase `erase_count` characters behind the caret using Backspace, then paste `replacement`.
+/// Erase `erase_count` characters behind the caret using Backspace, then type `replacement`
+/// directly via KEYEVENTF_UNICODE (never touches the clipboard, works in any keyboard layout).
 pub fn replace_typed_word(erase_count: usize, replacement: &str) -> Result<(), String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::VK_BACK;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        KEYBDINPUT, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_BACK,
+    };
 
-    let mut clipboard =
-        Clipboard::new().map_err(|e| format!("Failed to access clipboard: {e}"))?;
-    let previous = clipboard.get_text().ok();
+    let utf16: Vec<u16> = replacement.encode_utf16().collect();
+    let mut inputs = Vec::with_capacity((erase_count + utf16.len()) * 2);
 
-    let mut inputs = Vec::with_capacity(erase_count * 2);
     for _ in 0..erase_count {
         inputs.push(make_key_input(VK_BACK, KEYBD_EVENT_FLAGS(0)));
         inputs.push(make_key_input(VK_BACK, KEYEVENTF_KEYUP));
+    }
+
+    for code_unit in utf16 {
+        inputs.push(INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(0),
+                    wScan: code_unit,
+                    dwFlags: KEYEVENTF_UNICODE,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        });
+        inputs.push(INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(0),
+                    wScan: code_unit,
+                    dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        });
     }
 
     if !inputs.is_empty() {
         unsafe {
             SendInput(&inputs, size_of::<INPUT>() as i32);
         }
-        thread::sleep(Duration::from_millis(35));
     }
 
-    paste_and_restore(replacement, previous)
+    Ok(())
 }
 #[cfg(test)]
 mod tests {

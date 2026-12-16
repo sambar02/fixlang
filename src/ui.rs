@@ -1,53 +1,29 @@
 use crate::loader::LayoutRegistry;
-use crate::models::AppConfig;
+use crate::models::{AppConfig, HotkeyConfig};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle};
+use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::num::NonZeroIsize;
+use std::sync::mpsc;
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{
-    CreateFontW, CreateSolidBrush, SetBkMode, SetTextColor, HBRUSH, HDC, HFONT, TRANSPARENT,
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    REG_VALUE_TYPE,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetSystemMetrics, LoadCursorW, RegisterClassW, SendMessageW,
-    SetForegroundWindow, SetWindowTextW, ShowWindow, CS_HREDRAW, CS_VREDRAW, HMENU, IDC_ARROW,
-    SM_CXSCREEN, SM_CYSCREEN, SW_HIDE, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
-    WM_COMMAND, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
-    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    CreateWindowExW, DefWindowProcW, GetClientRect, GetSystemMetrics, LoadCursorW, RegisterClassW,
+    SetForegroundWindow, ShowWindow, CS_HREDRAW, CS_VREDRAW, IDC_ARROW, SM_CXSCREEN, SM_CYSCREEN,
+    SW_HIDE, SW_SHOW, WINDOW_EX_STYLE, WM_CLOSE, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX,
+    WS_OVERLAPPED, WS_SYSMENU,
 };
+use wry::dpi::{LogicalPosition, PhysicalSize};
+use wry::{Rect, WebView, WebViewBuilder};
 
-const ID_LANG_COMBO: usize = 101;
-const ID_VARIANT_COMBO: usize = 102;
-const ID_CHK_AUTOSWITCH: usize = 103;
-const ID_CHK_ONLINE: usize = 104;
-const ID_CHK_NOTIF: usize = 105;
-const ID_CHK_POPUP: usize = 106;
-const ID_CHK_STARTUP: usize = 107;
-const ID_BTN_SAVE: usize = 108;
-const ID_BTN_CONFIG: usize = 109;
-const ID_BTN_HIDE: usize = 110;
-const ID_LBL_STATUS: usize = 111;
-
-const WM_SETFONT: u32 = 0x0030;
-const WM_CTLCOLORSTATIC: u32 = 0x0138;
-const WM_CTLCOLORBTN: u32 = 0x0135;
-
-const BS_PUSHBUTTON: u32 = 0x0000;
-const BS_DEFPUSHBUTTON: u32 = 0x0001;
-const BS_AUTOCHECKBOX: u32 = 0x0003;
-const BS_GROUPBOX: u32 = 0x0007;
-
-const BM_GETCHECK: u32 = 0x00F0;
-const BM_SETCHECK: u32 = 0x00F1;
-const BST_CHECKED: usize = 1;
-const BST_UNCHECKED: usize = 0;
-
-const CBS_DROPDOWNLIST: u32 = 0x0003;
-const CB_ADDSTRING: u32 = 0x0143;
-const CB_GETCURSEL: u32 = 0x0147;
-const CB_RESETCONTENT: u32 = 0x014B;
-const CB_SETCURSEL: u32 = 0x014E;
-const CBN_SELCHANGE: u16 = 1;
+const DASHBOARD_HTML: &str = include_str!("dashboard.html");
 
 #[derive(Debug, Clone)]
 pub enum DashboardEvent {
@@ -59,66 +35,162 @@ pub enum DashboardEvent {
         show_notifications: bool,
         smart_popup: bool,
         run_at_startup: bool,
+        theme: String,
     },
+    ChangeTheme(String),
     OpenConfigFile,
+    OpenWebDemo,
 }
 
-#[derive(Clone)]
-struct LangItem {
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum IpcMessage {
+    Apply {
+        active_language: String,
+        variant_id: Option<String>,
+        auto_switch_language: bool,
+        online_translit: bool,
+        show_notifications: bool,
+        smart_popup: bool,
+        run_at_startup: bool,
+        theme: String,
+    },
+    ChangeTheme {
+        theme: String,
+    },
+    OpenConfig,
+    HideTray,
+    OpenWebDemo,
+}
+
+#[derive(Serialize)]
+struct JsVariant {
+    id: Option<String>,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct JsLang {
     code: String,
     label: String,
-    variants: Vec<(Option<String>, String)>,
+    variants: Vec<JsVariant>,
 }
 
-struct DashboardShared {
-    langs: Vec<LangItem>,
-    hwnd_lang: isize,
-    hwnd_variant: isize,
-    hwnd_autoswitch: isize,
-    hwnd_online: isize,
-    hwnd_notif: isize,
-    hwnd_popup: isize,
-    hwnd_startup: isize,
-    hwnd_status: isize,
-    bg_brush: isize,
-    event_tx: mpsc::Sender<DashboardEvent>,
+#[derive(Serialize)]
+struct JsState {
+    langs: Vec<JsLang>,
+    active_language: String,
+    active_variant: Option<String>,
+    auto_switch_language: bool,
+    online_translit: bool,
+    show_notifications: bool,
+    smart_popup: bool,
+    run_at_startup: bool,
+    suspended: bool,
+    theme: String,
+    is_dark: bool,
+    hotkeys: HotkeyConfig,
 }
 
-static DASH_STATE: OnceLock<Mutex<DashboardShared>> = OnceLock::new();
+struct Win32Handle(HWND);
 
-pub struct DashboardWindow {
-    hwnd: HWND,
-    event_rx: mpsc::Receiver<DashboardEvent>,
+impl HasWindowHandle for Win32Handle {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, raw_window_handle::HandleError> {
+        let nz = NonZeroIsize::new(self.0 .0 as isize)
+            .ok_or(raw_window_handle::HandleError::Unavailable)?;
+        let handle = Win32WindowHandle::new(nz);
+        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(handle)) })
+    }
 }
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn set_ctrl_font(hwnd: HWND, font: HFONT) {
+pub fn is_windows_dark_mode() -> bool {
+    let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    let val_name = to_wide("AppsUseLightTheme");
     unsafe {
-        SendMessageW(hwnd, WM_SETFONT, WPARAM(font.0 as usize), LPARAM(1));
+        let mut hkey = HKEY::default();
+        let res = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey.as_ptr()),
+            0,
+            KEY_READ,
+            &mut hkey,
+        );
+        if res.0 != 0 {
+            return true;
+        }
+        let mut data: u32 = 1;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let mut reg_type = REG_VALUE_TYPE(0);
+        let q = RegQueryValueExW(
+            hkey,
+            PCWSTR(val_name.as_ptr()),
+            None,
+            Some(&mut reg_type),
+            Some(&mut data as *mut u32 as *mut u8),
+            Some(&mut size),
+        );
+        let _ = RegCloseKey(hkey);
+        if q.0 == 0 {
+            data == 0
+        } else {
+            true
+        }
     }
 }
 
-fn populate_variants_combo(hwnd_variant: HWND, lang: &LangItem, selected_variant: Option<&str>) {
+pub fn resolve_is_dark(theme_mode: &str) -> bool {
+    match theme_mode {
+        "dark" => true,
+        "light" => false,
+        _ => is_windows_dark_mode(),
+    }
+}
+
+/// Apply Dark / Light / System theme to native Windows menus (including System Tray right-click menu!)
+pub fn apply_windows_menu_theme(theme_mode: &str) {
+    // uxtheme.dll ordinal 135: SetPreferredAppMode(0=Default, 1=AllowDark, 2=ForceDark, 3=ForceLight)
+    // uxtheme.dll ordinal 136: FlushMenuThemes()
+    let mode_val: i32 = match theme_mode {
+        "dark" => 2,
+        "light" => 3,
+        _ => 1,
+    };
+    let lib_name = to_wide("uxtheme.dll");
     unsafe {
-        SendMessageW(hwnd_variant, CB_RESETCONTENT, WPARAM(0), LPARAM(0));
-        let mut sel_idx: usize = 0;
-        for (idx, (vid, vlabel)) in lang.variants.iter().enumerate() {
-            let wide = to_wide(vlabel);
-            SendMessageW(
-                hwnd_variant,
-                CB_ADDSTRING,
-                WPARAM(0),
-                LPARAM(wide.as_ptr() as isize),
-            );
-            if vid.as_deref() == selected_variant {
-                sel_idx = idx;
+        if let Ok(hmod) = LoadLibraryW(PCWSTR(lib_name.as_ptr())) {
+            if let Some(p_set) = GetProcAddress(hmod, windows::core::PCSTR(135 as *const u8)) {
+                let set_preferred: extern "system" fn(i32) -> i32 = std::mem::transmute(p_set);
+                let _ = set_preferred(mode_val);
+            }
+            if let Some(p_flush) = GetProcAddress(hmod, windows::core::PCSTR(136 as *const u8)) {
+                let flush: extern "system" fn() = std::mem::transmute(p_flush);
+                flush();
             }
         }
-        SendMessageW(hwnd_variant, CB_SETCURSEL, WPARAM(sel_idx), LPARAM(0));
     }
+}
+
+fn apply_titlebar_theme(hwnd: HWND, is_dark: bool) {
+    let dark_val: i32 = if is_dark { 1 } else { 0 };
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &dark_val as *const i32 as *const c_void,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
+}
+
+pub struct DashboardWindow {
+    hwnd: HWND,
+    webview: WebView,
+    langs: Vec<JsLang>,
+    event_rx: mpsc::Receiver<DashboardEvent>,
 }
 
 impl DashboardWindow {
@@ -129,15 +201,21 @@ impl DashboardWindow {
     ) -> Result<Self, String> {
         let (event_tx, event_rx) = mpsc::channel();
 
-        let langs: Vec<LangItem> = registry
+        let langs: Vec<JsLang> = registry
             .all_sorted()
             .into_iter()
             .map(|l| {
-                let mut variants = vec![(None, format!("Default ({})", l.klid))];
+                let mut variants = vec![JsVariant {
+                    id: None,
+                    label: format!("Default ({})", l.klid),
+                }];
                 for v in &l.variants {
-                    variants.push((Some(v.id.clone()), format!("{} ({})", v.name, v.klid)));
+                    variants.push(JsVariant {
+                        id: Some(v.id.clone()),
+                        label: format!("{} ({})", v.name, v.klid),
+                    });
                 }
-                LangItem {
+                JsLang {
                     code: l.code.clone(),
                     label: format!("{} [{}]", l.name, l.code.to_uppercase()),
                     variants,
@@ -145,43 +223,41 @@ impl DashboardWindow {
             })
             .collect();
 
-        let class_name = to_wide("FixLangDashboardClass");
-        let title = to_wide("FixLang v0.3.0 - Dashboard");
+        let class_name = to_wide("FixLangWebViewDashboard");
+        let title = to_wide("FixLang v0.3.0");
+        let is_dark = resolve_is_dark(&cfg.theme);
 
         unsafe {
             let hmod = GetModuleHandleW(None).map_err(|e| format!("GetModuleHandleW: {e}"))?;
             let hinstance = HINSTANCE(hmod.0);
             let cursor = LoadCursorW(None, IDC_ARROW).unwrap_or_default();
-            let bg_brush = CreateSolidBrush(COLORREF(0x00F8F9FA));
 
             let wc = WNDCLASSW {
                 style: CS_HREDRAW | CS_VREDRAW,
                 lpfnWndProc: Some(dashboard_wnd_proc),
                 hInstance: hinstance,
                 hCursor: cursor,
-                hbrBackground: bg_brush,
                 lpszClassName: PCWSTR(class_name.as_ptr()),
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
 
-            let win_w = 560;
-            let win_h = 540;
             let sx = GetSystemMetrics(SM_CXSCREEN);
             let sy = GetSystemMetrics(SM_CYSCREEN);
-            let pos_x = ((sx - win_w) / 2).max(40);
-            let pos_y = ((sy - win_h) / 2).max(40);
+            let base_w = 800;
+            let base_h = 560;
+            let pos_x = ((sx - base_w) / 2).max(40);
+            let pos_y = ((sy - base_h) / 2).max(40);
 
-            let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
             let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 PCWSTR(class_name.as_ptr()),
                 PCWSTR(title.as_ptr()),
-                style,
+                WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                 pos_x,
                 pos_y,
-                win_w,
-                win_h,
+                base_w,
+                base_h,
                 None,
                 None,
                 hinstance,
@@ -189,163 +265,126 @@ impl DashboardWindow {
             )
             .map_err(|e| format!("CreateWindowExW dashboard: {e}"))?;
 
-            let font_face = to_wide("Segoe UI");
-            let font_title = CreateFontW(
-                -20, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(font_face.as_ptr()),
-            );
-            let font_regular = CreateFontW(
-                -15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(font_face.as_ptr()),
-            );
-            let font_small = CreateFontW(
-                -13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(font_face.as_ptr()),
-            );
-
-            let make_ctrl = |cls: &str, text: &str, st: u32, x: i32, y: i32, w: i32, h: i32, id: usize| -> Result<HWND, String> {
-                let c_w = to_wide(cls);
-                let t_w = to_wide(text);
-                CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    PCWSTR(c_w.as_ptr()),
-                    PCWSTR(t_w.as_ptr()),
-                    WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | st),
-                    x, y, w, h,
-                    hwnd,
-                    HMENU(id as *mut c_void),
-                    hinstance,
-                    None,
-                )
-                .map_err(|e| format!("CreateWindowExW control '{text}': {e}"))
-            };
-
-            // Header
-            let lbl_title = make_ctrl("STATIC", "FixLang v0.3.0  |  Smart Keyboard & Transliteration", 0, 20, 14, 510, 28, 0)?;
-            set_ctrl_font(lbl_title, font_title);
-
-            let lbl_sub = make_ctrl("STATIC", "Closing this window keeps FixLang active in the Windows System Tray.", 0, 20, 44, 510, 20, 0)?;
-            set_ctrl_font(lbl_sub, font_small);
-
-            // Group 1: Language & Keyboard Variant
-            let grp1 = make_ctrl("BUTTON", " Language & Keyboard Variant ", BS_GROUPBOX, 18, 72, 508, 102, 0)?;
-            set_ctrl_font(grp1, font_regular);
-
-            let lbl_l = make_ctrl("STATIC", "Active Language:", 0, 34, 102, 130, 22, 0)?;
-            set_ctrl_font(lbl_l, font_regular);
-            let hwnd_lang = make_ctrl("COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL.0 | WS_TABSTOP.0, 170, 98, 336, 220, ID_LANG_COMBO)?;
-            set_ctrl_font(hwnd_lang, font_regular);
-
-            let lbl_v = make_ctrl("STATIC", "Keyboard Variant:", 0, 34, 138, 130, 22, 0)?;
-            set_ctrl_font(lbl_v, font_regular);
-            let hwnd_variant = make_ctrl("COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL.0 | WS_TABSTOP.0, 170, 134, 336, 160, ID_VARIANT_COMBO)?;
-            set_ctrl_font(hwnd_variant, font_regular);
-
-            // Group 2: Smart Features & Automation
-            let grp2 = make_ctrl("BUTTON", " Smart Features & Automation ", BS_GROUPBOX, 18, 184, 508, 148, 0)?;
-            set_ctrl_font(grp2, font_regular);
-
-            let hwnd_autoswitch = make_ctrl("BUTTON", "Auto-Switch Windows Keyboard after Smart Fix", BS_AUTOCHECKBOX | WS_TABSTOP.0, 34, 210, 470, 22, ID_CHK_AUTOSWITCH)?;
-            set_ctrl_font(hwnd_autoswitch, font_regular);
-
-            let hwnd_online = make_ctrl("BUTTON", "Online Transliteration (Google Input Tools + Offline Fallback)", BS_AUTOCHECKBOX | WS_TABSTOP.0, 34, 234, 470, 22, ID_CHK_ONLINE)?;
-            set_ctrl_font(hwnd_online, font_regular);
-
-            let hwnd_notif = make_ctrl("BUTTON", "Show Status Tooltips on Tray Icon", BS_AUTOCHECKBOX | WS_TABSTOP.0, 34, 258, 470, 22, ID_CHK_NOTIF)?;
-            set_ctrl_font(hwnd_notif, font_regular);
-
-            let hwnd_popup = make_ctrl("BUTTON", "Smart Suggestion Popup (floating pill next to mistyped words)", BS_AUTOCHECKBOX | WS_TABSTOP.0, 34, 282, 470, 22, ID_CHK_POPUP)?;
-            set_ctrl_font(hwnd_popup, font_regular);
-
-            let hwnd_startup = make_ctrl("BUTTON", "Launch FixLang automatically at Windows Startup", BS_AUTOCHECKBOX | WS_TABSTOP.0, 34, 306, 470, 22, ID_CHK_STARTUP)?;
-            set_ctrl_font(hwnd_startup, font_regular);
-
-            // Group 3: Shortcuts & Quick Tutorial
-            let grp3 = make_ctrl("BUTTON", " Shortcuts & Quick Guide ", BS_GROUPBOX, 18, 342, 508, 108, 0)?;
-            set_ctrl_font(grp3, font_regular);
-
-            let guide_text = format!(
-                "  {}  : Fix entire line/field (Smart) + switch Windows keyboard\r\n  {}  : Fix ONLY the last typed word\r\n  {}  : Fix selected text only    |    {} / {}  : Transliterate (Finglish/etc.)",
-                cfg.hotkeys.layout_smart,
-                cfg.hotkeys.layout_last_word,
-                cfg.hotkeys.layout_selection,
-                cfg.hotkeys.translit_smart,
-                cfg.hotkeys.translit_selection
-            );
-            let lbl_guide = make_ctrl("STATIC", &guide_text, 0, 30, 368, 484, 72, 0)?;
-            set_ctrl_font(lbl_guide, font_small);
-
-            // Action Buttons
-            let btn_save = make_ctrl("BUTTON", "Save && Apply", BS_DEFPUSHBUTTON | WS_TABSTOP.0, 18, 462, 145, 32, ID_BTN_SAVE)?;
-            set_ctrl_font(btn_save, font_regular);
-
-            let btn_cfg = make_ctrl("BUTTON", "Open config.json", BS_PUSHBUTTON | WS_TABSTOP.0, 175, 462, 155, 32, ID_BTN_CONFIG)?;
-            set_ctrl_font(btn_cfg, font_regular);
-
-            let btn_hide = make_ctrl("BUTTON", "Hide to Tray", BS_PUSHBUTTON | WS_TABSTOP.0, 386, 462, 140, 32, ID_BTN_HIDE)?;
-            set_ctrl_font(btn_hide, font_regular);
-
-            let hwnd_status = make_ctrl("STATIC", "Ready. Right-click the blue F icon in System Tray anytime.", 0, 20, 498, 506, 20, ID_LBL_STATUS)?;
-            set_ctrl_font(hwnd_status, font_small);
-
-            // Populate languages combobox
-            for l in &langs {
-                let w = to_wide(&l.label);
-                SendMessageW(hwnd_lang, CB_ADDSTRING, WPARAM(0), LPARAM(w.as_ptr() as isize));
+            // Scale window nicely for HiDPI displays
+            let dpi = GetDpiForWindow(hwnd).max(96) as f32;
+            let scale = dpi / 96.0;
+            if scale > 1.05 {
+                let sw = (base_w as f32 * scale) as i32;
+                let sh = (base_h as f32 * scale) as i32;
+                let nx = ((sx - sw) / 2).max(20);
+                let ny = ((sy - sh) / 2).max(20);
+                let _ = windows::Win32::UI::WindowsAndMessaging::MoveWindow(hwnd, nx, ny, sw, sh, false);
             }
 
-            let _ = DASH_STATE.set(Mutex::new(DashboardShared {
-                langs,
-                hwnd_lang: hwnd_lang.0 as isize,
-                hwnd_variant: hwnd_variant.0 as isize,
-                hwnd_autoswitch: hwnd_autoswitch.0 as isize,
-                hwnd_online: hwnd_online.0 as isize,
-                hwnd_notif: hwnd_notif.0 as isize,
-                hwnd_popup: hwnd_popup.0 as isize,
-                hwnd_startup: hwnd_startup.0 as isize,
-                hwnd_status: hwnd_status.0 as isize,
-                bg_brush: bg_brush.0 as isize,
-                event_tx,
-            }));
+            apply_titlebar_theme(hwnd, is_dark);
 
-            let win = Self { hwnd, event_rx };
-            win.sync_from_config(cfg, startup_enabled);
+            let mut rc = RECT::default();
+            let _ = GetClientRect(hwnd, &mut rc);
+            let cw = (rc.right - rc.left).max(1) as u32;
+            let ch = (rc.bottom - rc.top).max(1) as u32;
+
+            let hwnd_raw = hwnd.0 as isize;
+            let webview = WebViewBuilder::new()
+                .with_html(DASHBOARD_HTML)
+                .with_bounds(Rect {
+                    position: LogicalPosition::new(0, 0).into(),
+                    size: PhysicalSize::new(cw, ch).into(),
+                })
+                .with_ipc_handler(move |req| {
+                    if let Ok(msg) = serde_json::from_str::<IpcMessage>(req.body()) {
+                        match msg {
+                            IpcMessage::HideTray => {
+                                let _ = ShowWindow(HWND(hwnd_raw as *mut c_void), SW_HIDE);
+                            }
+                            IpcMessage::OpenConfig => {
+                                let _ = event_tx.send(DashboardEvent::OpenConfigFile);
+                            }
+                            IpcMessage::OpenWebDemo => {
+                                let _ = event_tx.send(DashboardEvent::OpenWebDemo);
+                            }
+                            IpcMessage::ChangeTheme { theme } => {
+                                let _ = event_tx.send(DashboardEvent::ChangeTheme(theme));
+                            }
+                            IpcMessage::Apply {
+                                active_language,
+                                variant_id,
+                                auto_switch_language,
+                                online_translit,
+                                show_notifications,
+                                smart_popup,
+                                run_at_startup,
+                                theme,
+                            } => {
+                                let _ = event_tx.send(DashboardEvent::ApplySettings {
+                                    active_language,
+                                    variant_id,
+                                    auto_switch_language,
+                                    online_translit,
+                                    show_notifications,
+                                    smart_popup,
+                                    run_at_startup,
+                                    theme,
+                                });
+                            }
+                        }
+                    }
+                })
+                .build(&Win32Handle(hwnd))
+                .map_err(|e| format!("WebView2 init error: {e}"))?;
+
+            let win = Self {
+                hwnd,
+                webview,
+                langs,
+                event_rx,
+            };
+            win.sync_from_config(cfg, startup_enabled, false);
             Ok(win)
         }
     }
 
-    pub fn sync_from_config(&self, cfg: &AppConfig, startup_enabled: bool) {
-        let Some(lock) = DASH_STATE.get() else { return; };
-        let Ok(st) = lock.lock() else { return; };
+    pub fn sync_from_config(&self, cfg: &AppConfig, startup_enabled: bool, suspended: bool) {
+        let is_dark = resolve_is_dark(&cfg.theme);
+        apply_titlebar_theme(self.hwnd, is_dark);
 
-        let lang_idx = st
-            .langs
-            .iter()
-            .position(|l| l.code == cfg.active_language)
-            .unwrap_or(0);
+        let js_state = JsState {
+            langs: self
+                .langs
+                .iter()
+                .map(|l| JsLang {
+                    code: l.code.clone(),
+                    label: l.label.clone(),
+                    variants: l
+                        .variants
+                        .iter()
+                        .map(|v| JsVariant {
+                            id: v.id.clone(),
+                            label: v.label.clone(),
+                        })
+                        .collect(),
+                })
+                .collect(),
+            active_language: cfg.active_language.clone(),
+            active_variant: cfg.active_variants.get(&cfg.active_language).cloned(),
+            auto_switch_language: cfg.auto_switch_language,
+            online_translit: cfg.online_translit,
+            show_notifications: cfg.show_notifications,
+            smart_popup: cfg.smart_popup,
+            run_at_startup: startup_enabled,
+            suspended,
+            theme: cfg.theme.clone(),
+            is_dark,
+            hotkeys: cfg.hotkeys.clone(),
+        };
 
-        unsafe {
-            SendMessageW(HWND(st.hwnd_lang as *mut c_void), CB_SETCURSEL, WPARAM(lang_idx), LPARAM(0));
-            if let Some(lang) = st.langs.get(lang_idx) {
-                let sel_var = cfg.active_variants.get(&lang.code).map(String::as_str);
-                populate_variants_combo(HWND(st.hwnd_variant as *mut c_void), lang, sel_var);
-            }
-
-            let set_chk = |raw: isize, val: bool| {
-                SendMessageW(
-                    HWND(raw as *mut c_void),
-                    BM_SETCHECK,
-                    WPARAM(if val { BST_CHECKED } else { BST_UNCHECKED }),
-                    LPARAM(0),
-                );
-            };
-            set_chk(st.hwnd_autoswitch, cfg.auto_switch_language);
-            set_chk(st.hwnd_online, cfg.online_translit);
-            set_chk(st.hwnd_notif, cfg.show_notifications);
-            set_chk(st.hwnd_popup, cfg.smart_popup);
-            set_chk(st.hwnd_startup, startup_enabled);
+        if let Ok(json) = serde_json::to_string(&js_state) {
+            let script = format!("if(window.syncState) window.syncState({json});");
+            let _ = self.webview.evaluate_script(&script);
         }
     }
 
-    pub fn show(&self, cfg: &AppConfig, startup_enabled: bool) {
-        self.sync_from_config(cfg, startup_enabled);
+    pub fn show(&self, cfg: &AppConfig, startup_enabled: bool, suspended: bool) {
+        self.sync_from_config(cfg, startup_enabled, suspended);
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOW);
             let _ = SetForegroundWindow(self.hwnd);
@@ -353,13 +392,9 @@ impl DashboardWindow {
     }
 
     pub fn set_status(&self, msg: &str) {
-        if let Some(lock) = DASH_STATE.get() {
-            if let Ok(st) = lock.lock() {
-                let w = to_wide(msg);
-                unsafe {
-                    let _ = SetWindowTextW(HWND(st.hwnd_status as *mut c_void), PCWSTR(w.as_ptr()));
-                }
-            }
+        if let Ok(json_msg) = serde_json::to_string(msg) {
+            let script = format!("if(window.setStatus) window.setStatus({json_msg});");
+            let _ = self.webview.evaluate_script(&script);
         }
     }
 
@@ -376,101 +411,8 @@ unsafe extern "system" fn dashboard_wnd_proc(
 ) -> LRESULT {
     match msg {
         WM_CLOSE => {
-            // Close-to-Tray: hide dashboard instead of exiting FixLang
             let _ = ShowWindow(hwnd, SW_HIDE);
             LRESULT(0)
-        }
-        WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {
-            let hdc = HDC(wparam.0 as *mut c_void);
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, COLORREF(0x00222222));
-            if let Some(lock) = DASH_STATE.get() {
-                if let Ok(st) = lock.lock() {
-                    return LRESULT(st.bg_brush);
-                }
-            }
-            DefWindowProcW(hwnd, msg, wparam, lparam)
-        }
-        WM_COMMAND => {
-            let ctrl_id = (wparam.0 & 0xFFFF) as usize;
-            let notify_code = ((wparam.0 >> 16) & 0xFFFF) as u16;
-
-            if ctrl_id == ID_LANG_COMBO && notify_code == CBN_SELCHANGE {
-                if let Some(lock) = DASH_STATE.get() {
-                    if let Ok(st) = lock.lock() {
-                        let idx = SendMessageW(
-                            HWND(st.hwnd_lang as *mut c_void),
-                            CB_GETCURSEL,
-                            WPARAM(0),
-                            LPARAM(0),
-                        )
-                        .0 as usize;
-                        if let Some(lang) = st.langs.get(idx) {
-                            populate_variants_combo(HWND(st.hwnd_variant as *mut c_void), lang, None);
-                        }
-                    }
-                }
-                return LRESULT(0);
-            }
-
-            if ctrl_id == ID_BTN_HIDE {
-                let _ = ShowWindow(hwnd, SW_HIDE);
-                return LRESULT(0);
-            }
-
-            if ctrl_id == ID_BTN_CONFIG {
-                if let Some(lock) = DASH_STATE.get() {
-                    if let Ok(st) = lock.lock() {
-                        let _ = st.event_tx.send(DashboardEvent::OpenConfigFile);
-                    }
-                }
-                return LRESULT(0);
-            }
-
-            if ctrl_id == ID_BTN_SAVE {
-                if let Some(lock) = DASH_STATE.get() {
-                    if let Ok(st) = lock.lock() {
-                        let lang_idx = SendMessageW(
-                            HWND(st.hwnd_lang as *mut c_void),
-                            CB_GETCURSEL,
-                            WPARAM(0),
-                            LPARAM(0),
-                        )
-                        .0 as usize;
-                        let var_idx = SendMessageW(
-                            HWND(st.hwnd_variant as *mut c_void),
-                            CB_GETCURSEL,
-                            WPARAM(0),
-                            LPARAM(0),
-                        )
-                        .0 as usize;
-
-                        let is_checked = |raw: isize| -> bool {
-                            SendMessageW(HWND(raw as *mut c_void), BM_GETCHECK, WPARAM(0), LPARAM(0)).0 as usize
-                                == BST_CHECKED
-                        };
-
-                        if let Some(lang) = st.langs.get(lang_idx) {
-                            let variant_id = lang
-                                .variants
-                                .get(var_idx)
-                                .and_then(|(id, _)| id.clone());
-                            let _ = st.event_tx.send(DashboardEvent::ApplySettings {
-                                active_language: lang.code.clone(),
-                                variant_id,
-                                auto_switch_language: is_checked(st.hwnd_autoswitch),
-                                online_translit: is_checked(st.hwnd_online),
-                                show_notifications: is_checked(st.hwnd_notif),
-                                smart_popup: is_checked(st.hwnd_popup),
-                                run_at_startup: is_checked(st.hwnd_startup),
-                            });
-                        }
-                    }
-                }
-                return LRESULT(0);
-            }
-
-            DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
