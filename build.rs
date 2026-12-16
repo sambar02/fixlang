@@ -1,17 +1,21 @@
 fn main() {
-    #[cfg(windows)]
-    {
+    if std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default() == "windows" {
         let mut res = winres::WindowsResource::new();
-        if std::path::Path::new("icon.ico").exists() {
-            res.set_icon("icon.ico");
-        }
         res.set("ProductName", "FixLang");
         res.set(
             "FileDescription",
-            "Lightweight Keyboard Layout Fixer & Hybrid Transliterator",
+            "FixLang - Smart Keyboard Layout Fixer, Transliterator & Dual Search Engine",
         );
-        if let Err(e) = res.compile() {
-            println!("cargo:warning=winres compile warning: {e}");
+        res.set("OriginalFilename", "FixLang.exe");
+        res.set("InternalName", "FixLang");
+        res.set("LegalCopyright", "Copyright (c) 2026 FixLang Open Source");
+
+        for candidate in ["icon.ico", "assets/icon.ico"] {
+            if std::path::Path::new(candidate).exists() {
+                res.set_icon(candidate);
+                break;
+            }
         }
+        let _ = res.compile();
     }
 }

@@ -138,3 +138,10 @@ It takes 1 second and helps other bilingual users discover the project.
 [![Star History](https://img.shields.io/github/stars/sambar02/fixlang?style=social)](https://github.com/sambar02/fixlang)
 
 </div>
+
+## What's New in v0.3.0
+- **Native Dashboard & Close-to-Tray:** Open FixLang to manage languages, keyboard variants, toggles, and shortcuts in one clean window; closing it keeps FixLang active in the System Tray.
+- **Smart Suggestion Popup:** Detects mistyped words across all 11 languages and shows a non-intrusive floating pill next to the cursor to fix with one click.
+- **Keyboard Variants:** Supports sub-layouts including Persian Standard (`00050429`) / Legacy (`00000429`), Turkish F / Q, Arabic 102 / 101, and English UK / US.
+- **Last-Word Fix (`Shift + Alt + Q`):** Fix only the last word without touching the rest of your text.
+- **Web & App Dual Search SDK (`web/fixlang-sdk.js` + `crates/fixlang-web`):** Bring FixLang's mistype detection and White-Hat Search Alias Generator directly to websites and apps. Open `web/index.html` to try the live demo.

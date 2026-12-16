@@ -6,6 +6,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 #[derive(Debug, Clone)]
 pub enum TrayAction {
+    OpenDashboard,
     SelectLanguage(String),
     ToggleAutoSwitch,
     ToggleOnlineTranslit,
@@ -20,6 +21,7 @@ pub enum TrayAction {
 
 pub struct TrayController {
     tray_icon: TrayIcon,
+    open_dashboard_item: MenuItem,
     lang_items: HashMap<String, CheckMenuItem>,
     lang_id_to_code: HashMap<MenuId, String>,
     auto_switch_item: CheckMenuItem,
@@ -40,6 +42,8 @@ impl TrayController {
         startup_enabled: bool,
     ) -> Result<Self, String> {
         let menu = Menu::new();
+
+        let open_dashboard_item = MenuItem::new("Open Dashboard", true, None);
 
         // 1. Active Language submenu (all 11 languages)
         let lang_submenu = Submenu::new("Active Language", true);
@@ -122,6 +126,8 @@ impl TrayController {
         let exit_item = MenuItem::new("Exit FixLang", true, None);
 
         // Final clean menu layout
+        menu.append(&open_dashboard_item).map_err(|e| e.to_string())?;
+        menu.append(&PredefinedMenuItem::separator()).map_err(|e| e.to_string())?;
         menu.append(&lang_submenu).map_err(|e| e.to_string())?;
         menu.append(&settings_submenu).map_err(|e| e.to_string())?;
         menu.append(&shortcuts_submenu).map_err(|e| e.to_string())?;
@@ -142,6 +148,7 @@ impl TrayController {
 
         Ok(Self {
             tray_icon,
+            open_dashboard_item,
             lang_items,
             lang_id_to_code,
             auto_switch_item,
@@ -157,6 +164,9 @@ impl TrayController {
     }
 
     pub fn resolve_action(&self, id: &MenuId) -> Option<TrayAction> {
+        if id == self.open_dashboard_item.id() {
+            return Some(TrayAction::OpenDashboard);
+        }
         if let Some(code) = self.lang_id_to_code.get(id) {
             return Some(TrayAction::SelectLanguage(code.clone()));
         }

@@ -6,6 +6,7 @@ mod models;
 mod popup;
 mod translit;
 mod tray;
+mod ui;
 mod watcher;
 mod win_input;
 mod win_lang;
@@ -20,6 +21,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tray::{TrayAction, TrayController};
+use ui::{DashboardEvent, DashboardWindow};
 use tray_icon::menu::MenuEvent;
 use watcher::KeyWatcher;
 use windows::core::PCWSTR;
@@ -290,6 +292,10 @@ fn main() {
         }
     };
 
+    let dashboard = DashboardWindow::new(&registry, &cfg, startup_enabled).ok();
+    if let Some(ref d) = dashboard {
+        d.show(&cfg, startup_enabled);
+    }
     let popup = SuggestionPopup::new().ok();
     let mut watcher = KeyWatcher::new();
     sync_watcher(&mut watcher, &cfg, suspended);
@@ -310,6 +316,11 @@ fn main() {
             while let Ok(menu_event) = menu_rx.try_recv() {
                 if let Some(action) = tray.resolve_action(&menu_event.id) {
                     match action {
+                        TrayAction::OpenDashboard => {
+                            if let Some(ref d) = dashboard {
+                                d.show(&cfg, startup_enabled);
+                            }
+                        }
                         TrayAction::SelectLanguage(code) => {
                             cfg.active_language = code;
                             let _ = config::save_config(&cfg);
@@ -466,6 +477,54 @@ fn main() {
             }
         }
 
+        
+            // 5. Dashboard Window Events
+            if let Some(ref d) = dashboard {
+                while let Some(dev) = d.try_recv_event() {
+                    match dev {
+                        DashboardEvent::OpenConfigFile => {
+                            let _ = config::open_config_in_editor();
+                        }
+                        DashboardEvent::ApplySettings {
+                            active_language,
+                            variant_id,
+                            auto_switch_language,
+                            online_translit,
+                            show_notifications,
+                            smart_popup,
+                            run_at_startup,
+                        } => {
+                            cfg.active_language = active_language.clone();
+                            if let Some(vid) = variant_id {
+                                cfg.active_variants.insert(active_language, vid);
+                            } else {
+                                cfg.active_variants.remove(&active_language);
+                            }
+                            cfg.auto_switch_language = auto_switch_language;
+                            cfg.online_translit = online_translit;
+                            cfg.show_notifications = show_notifications;
+                            cfg.smart_popup = smart_popup;
+
+                            if run_at_startup != startup_enabled {
+                                if config::set_run_at_startup(run_at_startup).is_ok() {
+                                    startup_enabled = run_at_startup;
+                                    cfg.run_at_startup = run_at_startup;
+                                }
+                            }
+
+                            let _ = config::save_config(&cfg);
+                            sync_watcher(&mut watcher, &cfg, suspended);
+                            if !cfg.smart_popup {
+                                if let Some(ref p) = popup {
+                                    p.hide();
+                                }
+                            }
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                            d.set_status("Settings saved and applied!");
+                        }
+                    }
+                }
+            }
         if timer_id != 0 {
             let _ = KillTimer(None, timer_id);
         }
