@@ -170,6 +170,30 @@ pub fn paste_and_restore(new_text: &str, previous_clipboard: Option<String>) -> 
     Ok(())
 }
 
+
+/// Erase `erase_count` characters behind the caret using Backspace, then paste `replacement`.
+pub fn replace_typed_word(erase_count: usize, replacement: &str) -> Result<(), String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::VK_BACK;
+
+    let mut clipboard =
+        Clipboard::new().map_err(|e| format!("Failed to access clipboard: {e}"))?;
+    let previous = clipboard.get_text().ok();
+
+    let mut inputs = Vec::with_capacity(erase_count * 2);
+    for _ in 0..erase_count {
+        inputs.push(make_key_input(VK_BACK, KEYBD_EVENT_FLAGS(0)));
+        inputs.push(make_key_input(VK_BACK, KEYEVENTF_KEYUP));
+    }
+
+    if !inputs.is_empty() {
+        unsafe {
+            SendInput(&inputs, size_of::<INPUT>() as i32);
+        }
+        thread::sleep(Duration::from_millis(35));
+    }
+
+    paste_and_restore(replacement, previous)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

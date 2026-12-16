@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FixLang Web SDK — Dual Search & Alias Generator Demo</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --accent:#3b82f6; --green:#10b981; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:24px; line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; }
+    header { text-align:center; margin-bottom:28px; }
+    header h1 { margin:0 0 8px; font-size:2rem; }
+    header p { margin:0; color:var(--muted); }
+    .card { background:var(--card); border:1px solid #334155; border-radius:14px; padding:20px; margin-bottom:20px; }
+    h2 { margin-top:0; font-size:1.25rem; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+    select, input, textarea { background:#0f172a; color:var(--text); border:1px solid #475569; border-radius:8px; padding:10px 12px; font-size:1rem; }
+    input[type="text"] { flex:1; min-width:240px; }
+    textarea { width:100%; min-height:95px; resize:vertical; }
+    button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; }
+    button.secondary { background:#334155; }
+    .pill { display:inline-block; background:#0f172a; border:1px solid #475569; padding:4px 10px; border-radius:999px; font-size:0.85rem; margin:3px; cursor:pointer; }
+    .pill:hover { border-color:var(--accent); }
+    .banner { background:rgba(16,185,129,0.14); border:1px solid var(--green); color:#a7f3d0; padding:10px 14px; border-radius:8px; margin-bottom:12px; display:none; }
+    pre { background:#020617; color:#cbd5e1; padding:12px; border-radius:8px; overflow:auto; font-size:0.88rem; }
+    .results { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; margin-top:10px; }
+    .item { background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; }
+    .item small { color:var(--muted); display:block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>⚡ FixLang Web SDK (v0.3.0)</h1>
+      <p>Dual Search Engine &amp; White-Hat Search Synonym Generator across 11 Languages</p>
+    </header>
+
+    <div class="card">
+      <h2>1. Live Dual Search Demo (For Websites &amp; Apps)</h2>
+      <div class="row">
+        <select id="langSelect"></select>
+        <input id="searchBox" type="text" placeholder="Try typing mistyped words like: lv;c, sghl, ghbdtn, akuo..." />
+      </div>
+      <div style="margin-bottom:12px;">
+        <span style="color:var(--muted); font-size:0.9rem;">Quick test:</span>
+        <span class="pill" data-lang="fa" data-q="lv;c">fa: lv;c</span>
+        <span class="pill" data-lang="fa" data-q="sghl">fa: sghl</span>
+        <span class="pill" data-lang="ru" data-q="ghbdtn">ru: ghbdtn</span>
+        <span class="pill" data-lang="he" data-q="akuo">he: akuo</span>
+        <span class="pill" data-lang="el" data-q="kalhmera">el: kalhmera</span>
+        <span class="pill" data-lang="fa" data-q="laptop">en: laptop (safe)</span>
+      </div>
+      <div id="dualBanner" class="banner"></div>
+      <div id="searchResults" class="results"></div>
+      <pre id="dualJson"></pre>
+    </div>
+
+    <div class="card">
+      <h2>2. White-Hat Search Alias Generator (WooCommerce / Elasticsearch / MeiliSearch)</h2>
+      <p style="color:var(--muted); margin-top:0;">Enter your store products or brand terms (one per line) to export safe search synonyms:</p>
+      <textarea id="aliasInput" placeholder="Enter one term per line..."></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button id="genBtn">Generate Aliases</button>
+        <button id="copyJsonBtn" class="secondary">Copy JSON</button>
+        <button id="copyCsvBtn" class="secondary">Copy CSV (Elasticsearch)</button>
+      </div>
+      <pre id="aliasOut">[]</pre>
+    </div>
+
+    <div class="card">
+      <h2>3. One-Line Website Integration</h2>
+      <pre>&lt;script src="fixlang-sdk.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const res = FixLang.dualSearch(userInput, "fa");
+  // Query your backend with ALL strings in res.dual_queries:
+  // e.g. ["lv;c", "&#x0645;&#x0631;&#x06A9;&#x0632;"]
+&lt;/script&gt;</pre>
+    </div>
+  </div>
+
+  <script src="fixlang-sdk.js"></script>
+  <script>
+    const catalog = [
+      { title: "\u0645\u0631\u06A9\u0632 \u062E\u0631\u06CC\u062F \u0622\u0646\u0644\u0627\u06CC\u0646", tag: "fa" },
+      { title: "\u0633\u0644\u0627\u0645 \u062F\u0646\u06CC\u0627 - \u06A9\u062A\u0627\u0628 \u0622\u0645\u0648\u0632\u0634\u06CC", tag: "fa" },
+      { title: "\u043F\u0440\u0438\u0432\u0435\u0442 \u043C\u0438\u0440 - Russian Guide", tag: "ru" },
+      { title: "\u05E9\u05DC\u05D5\u05DD - Hebrew Starter", tag: "he" },
+      { title: "\u03BA\u03B1\u03BB\u03B7\u03BC\u03B5\u03C1\u03B1 - Greek Coffee", tag: "el" },
+      { title: "Laptop Pro 16-inch", tag: "en" },
+      { title: "lv;c-900 Industrial Sensor", tag: "code" }
+    ];
+
+    const langSelect = document.getElementById("langSelect");
+    const searchBox = document.getElementById("searchBox");
+    const dualBanner = document.getElementById("dualBanner");
+    const searchResults = document.getElementById("searchResults");
+    const dualJson = document.getElementById("dualJson");
+
+    for (const l of FixLang.listLanguages()) {
+      const opt = document.createElement("option");
+      opt.value = l.code;
+      opt.textContent = `${l.name} (${l.code})`;
+      if (l.code === "fa") opt.selected = true;
+      langSelect.appendChild(opt);
+    }
+
+    function runSearch() {
+      const res = FixLang.dualSearch(searchBox.value, langSelect.value);
+      dualJson.textContent = JSON.stringify(res, null, 2);
+
+      if (res.is_suspicious) {
+        dualBanner.style.display = "block";
+        dualBanner.textContent = `Dual Search active: showing results for "${res.original}" AND "${res.fixed}" (confidence: ${Math.round(res.confidence * 100)}%)`;
+      } else {
+        dualBanner.style.display = "none";
+      }
+
+      const matched = catalog.filter(item =>
+        res.dual_queries.some(q => q && item.title.toLowerCase().includes(q.toLowerCase()))
+      );
+      searchResults.innerHTML = matched.length
+        ? matched.map(m => `<div class="item"><strong>${m.title}</strong><small>Tag: ${m.tag}</small></div>`).join("")
+        : `<div class="item"><small>Type a query above to see Dual Search results.</small></div>`;
+    }
+
+    searchBox.addEventListener("input", runSearch);
+    langSelect.addEventListener("change", runSearch);
+    document.querySelectorAll(".pill").forEach(p => {
+      p.addEventListener("click", () => {
+        langSelect.value = p.dataset.lang;
+        searchBox.value = p.dataset.q;
+        runSearch();
+      });
+    });
+
+    const aliasInput = document.getElementById("aliasInput");
+    aliasInput.value = "\u0645\u0631\u06A9\u0632\n\u0633\u0644\u0627\u0645";
+    const aliasOut = document.getElementById("aliasOut");
+    let lastAliases = [];
+
+    function runAliases() {
+      const terms = aliasInput.value.split(/\r?\n/);
+      lastAliases = FixLang.generateAliases(terms, langSelect.value);
+      aliasOut.textContent = JSON.stringify(lastAliases, null, 2);
+    }
+
+    document.getElementById("genBtn").addEventListener("click", runAliases);
+    document.getElementById("copyJsonBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(JSON.stringify(lastAliases, null, 2));
+    });
+    document.getElementById("copyCsvBtn").addEventListener("click", () => {
+      const lines = lastAliases.map(a => `${a.mistyped} => ${a.term}`);
+      navigator.clipboard.writeText(lines.join("\n"));
+    });
+
+    runSearch();
+    runAliases();
+  </script>
+</body>
+</html>

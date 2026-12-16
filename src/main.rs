@@ -3,20 +3,25 @@ mod config;
 mod converter;
 mod loader;
 mod models;
+mod popup;
 mod translit;
 mod tray;
+mod watcher;
 mod win_input;
 mod win_lang;
 
+use fixlang_core::detector::analyze_word;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use loader::LayoutRegistry;
 use models::{AppConfig, ConversionDirection, ConversionMode};
+use popup::{PopupSuggestion, SuggestionPopup};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tray::{TrayAction, TrayController};
 use tray_icon::menu::MenuEvent;
+use watcher::KeyWatcher;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Threading::CreateMutexW;
@@ -24,7 +29,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, KillTimer, PostQuitMessage, SetTimer, TranslateMessage, MSG,
 };
 
-/// نگهبان Mutex ویندوز برای جلوگیری از اجرای هم‌زمان دو نسخه از برنامه
 struct SingleInstanceGuard(HANDLE);
 
 impl SingleInstanceGuard {
@@ -159,12 +163,20 @@ fn handle_conversion(
     cfg: &AppConfig,
     tray: &TrayController,
 ) {
-    let Some(layout) = registry.get(&cfg.active_language) else {
+    let variant_id = cfg
+        .active_variants
+        .get(&cfg.active_language)
+        .map(String::as_str);
+    let Some(layout) = registry.get_resolved(&cfg.active_language, variant_id) else {
         eprintln!("Active language '{}' not found.", cfg.active_language);
         return;
     };
 
-    let captured = match if mode.is_last_word() { win_input::capture_last_word() } else { win_input::capture_text(mode.is_smart()) } {
+    let captured = match if mode.is_last_word() {
+        win_input::capture_last_word()
+    } else {
+        win_input::capture_text(mode.is_smart())
+    } {
         Ok(Some(data)) => data,
         Ok(None) => return,
         Err(e) => {
@@ -179,7 +191,7 @@ fn handle_conversion(
 
     let (converted, direction, status_tag) = if mode.is_translit() {
         let (res, dir, used_online) =
-            translit::transliterate(&original_text, layout, cfg.online_translit);
+            translit::transliterate(&original_text, &layout, cfg.online_translit);
         let tag = if used_online {
             "Translit (Online)"
         } else {
@@ -188,7 +200,7 @@ fn handle_conversion(
         (res, dir, tag)
     } else {
         let (res, dir) =
-            converter::convert_layout(&original_text, layout, caps_on, current_klid.as_deref());
+            converter::convert_layout(&original_text, &layout, caps_on, current_klid.as_deref());
         (res, dir, "Layout Fixed")
     };
 
@@ -197,7 +209,6 @@ fn handle_conversion(
         return;
     }
 
-    // تغییر خودکار زبان سیستم فقط در حالت هوشمند (Smart) و نه در حالت انتخاب دستی (Selection)
     if mode.is_smart() && cfg.auto_switch_language {
         let target_klid = match direction {
             ConversionDirection::ToTarget => layout.klid.as_str(),
@@ -213,7 +224,16 @@ fn handle_conversion(
             ConversionDirection::ToTarget => layout.code.to_uppercase(),
             ConversionDirection::ToEnglish => "EN".to_string(),
         };
-        tray.set_status_tooltip(&format!("FixLang — {status_tag} -> {target_label}"));
+        tray.set_status_tooltip(&format!("FixLang - {status_tag} -> {target_label}"));
+    }
+}
+
+fn sync_watcher(watcher: &mut KeyWatcher, cfg: &AppConfig, suspended: bool) {
+    let should_run = cfg.smart_popup && !suspended;
+    if should_run && !watcher.is_running() {
+        watcher.start();
+    } else if !should_run && watcher.is_running() {
+        watcher.stop();
     }
 }
 
@@ -270,10 +290,9 @@ fn main() {
         }
     };
 
-    println!(
-        "FixLang running in System Tray | Active language: {}",
-        cfg.active_language
-    );
+    let popup = SuggestionPopup::new().ok();
+    let mut watcher = KeyWatcher::new();
+    sync_watcher(&mut watcher, &cfg, suspended);
 
     let busy = Arc::new(AtomicBool::new(false));
     let hotkey_rx = GlobalHotKeyEvent::receiver();
@@ -287,7 +306,7 @@ fn main() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
 
-            // ۱. پردازش کلیک‌های منوی System Tray
+            // 1. Tray Menu Events
             while let Ok(menu_event) = menu_rx.try_recv() {
                 if let Some(action) = tray.resolve_action(&menu_event.id) {
                     match action {
@@ -309,6 +328,17 @@ fn main() {
                         TrayAction::ToggleNotifications => {
                             cfg.show_notifications = !cfg.show_notifications;
                             let _ = config::save_config(&cfg);
+                            tray.sync_state(&cfg, startup_enabled, suspended);
+                        }
+                        TrayAction::ToggleSmartPopup => {
+                            cfg.smart_popup = !cfg.smart_popup;
+                            let _ = config::save_config(&cfg);
+                            sync_watcher(&mut watcher, &cfg, suspended);
+                            if !cfg.smart_popup {
+                                if let Some(ref p) = popup {
+                                    p.hide();
+                                }
+                            }
                             tray.sync_state(&cfg, startup_enabled, suspended);
                         }
                         TrayAction::ToggleStartup => {
@@ -337,6 +367,7 @@ fn main() {
                                 }
                                 cfg = reloaded;
                                 startup_enabled = config::is_run_at_startup_enabled();
+                                sync_watcher(&mut watcher, &cfg, suspended);
                                 tray.sync_state(&cfg, startup_enabled, suspended);
                             }
                         }
@@ -344,29 +375,92 @@ fn main() {
                             suspended = !suspended;
                             if suspended {
                                 let _ = manager.unregister_all(&registered_hotkeys);
+                                if let Some(ref p) = popup {
+                                    p.hide();
+                                }
                             } else if let Ok((new_hks, new_map)) =
                                 register_all_hotkeys(&manager, &cfg)
                             {
                                 registered_hotkeys = new_hks;
                                 hotkey_map = new_map;
                             }
+                            sync_watcher(&mut watcher, &cfg, suspended);
                             tray.sync_state(&cfg, startup_enabled, suspended);
                         }
                         TrayAction::Exit => {
+                            watcher.stop();
                             PostQuitMessage(0);
                         }
                     }
                 }
             }
 
-            // ۲. پردازش کلیدهای میانبر سراسری
+            // 2. Global Hotkey Events
             while let Ok(event) = hotkey_rx.try_recv() {
                 if !suspended && event.state == HotKeyState::Pressed {
                     if let Some(&mode) = hotkey_map.get(&event.id) {
                         if !busy.swap(true, Ordering::SeqCst) {
+                            if let Some(ref p) = popup {
+                                p.hide();
+                            }
                             handle_conversion(mode, &registry, &cfg, &tray);
                             busy.store(false, Ordering::SeqCst);
                         }
+                    }
+                }
+            }
+
+            // 3. Smart Suggestion Watcher Events
+            while let Some(ev) = watcher.try_recv() {
+                if cfg.smart_popup && !suspended && !busy.load(Ordering::SeqCst) {
+                    let variant_id = cfg
+                        .active_variants
+                        .get(&cfg.active_language)
+                        .map(String::as_str);
+                    if let Some(layout) = registry.get_resolved(&cfg.active_language, variant_id) {
+                        let caps_on = win_lang::is_caps_lock_on();
+                        let current_klid = win_lang::get_active_window_klid();
+                        let analysis =
+                            analyze_word(&ev.word, &layout, caps_on, current_klid.as_deref());
+                        if analysis.is_suspicious {
+                            if let Some(ref p) = popup {
+                                p.show(PopupSuggestion {
+                                    original: ev.word,
+                                    suggested: analysis.suggested,
+                                    trailing_char: ev.trailing_char,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Smart Suggestion Popup Click Events
+            if let Some(ref p) = popup {
+                while let Some(sugg) = p.try_recv_click() {
+                    if !busy.swap(true, Ordering::SeqCst) {
+                        let erase_count = sugg.original.chars().count() + 1;
+                        let replacement = format!("{}{}", sugg.suggested, sugg.trailing_char);
+                        if win_input::replace_typed_word(erase_count, &replacement).is_ok() {
+                            if cfg.auto_switch_language {
+                                let variant_id = cfg
+                                    .active_variants
+                                    .get(&cfg.active_language)
+                                    .map(String::as_str);
+                                if let Some(layout) =
+                                    registry.get_resolved(&cfg.active_language, variant_id)
+                                {
+                                    let _ = win_lang::set_active_window_language(&layout.klid);
+                                }
+                            }
+                            if cfg.show_notifications {
+                                tray.set_status_tooltip(&format!(
+                                    "FixLang - Smart Fixed -> {}",
+                                    sugg.suggested
+                                ));
+                            }
+                        }
+                        busy.store(false, Ordering::SeqCst);
                     }
                 }
             }
@@ -385,6 +479,7 @@ mod tests {
     #[test]
     fn test_parse_default_hotkeys() {
         assert!(parse_hotkey("Alt+Q").is_ok());
+        assert!(parse_hotkey("Shift+Alt+Q").is_ok());
         assert!(parse_hotkey("Ctrl+Alt+Q").is_ok());
         assert!(parse_hotkey("Alt+W").is_ok());
         assert!(parse_hotkey("Ctrl+Alt+W").is_ok());

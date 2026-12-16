@@ -100,6 +100,10 @@ impl Default for HotkeyConfig {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AppConfig {
     pub active_language: String,
@@ -109,6 +113,8 @@ pub struct AppConfig {
     pub online_translit: bool,
     pub show_notifications: bool,
     pub run_at_startup: bool,
+    #[serde(default = "default_true")]
+    pub smart_popup: bool,
     pub hotkeys: HotkeyConfig,
 }
 
@@ -121,6 +127,7 @@ impl Default for AppConfig {
             online_translit: true,
             show_notifications: true,
             run_at_startup: false,
+            smart_popup: true,
             hotkeys: HotkeyConfig::default(),
         }
     }

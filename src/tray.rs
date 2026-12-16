@@ -10,6 +10,7 @@ pub enum TrayAction {
     ToggleAutoSwitch,
     ToggleOnlineTranslit,
     ToggleNotifications,
+    ToggleSmartPopup,
     ToggleStartup,
     OpenConfig,
     ReloadConfig,
@@ -24,6 +25,7 @@ pub struct TrayController {
     auto_switch_item: CheckMenuItem,
     online_item: CheckMenuItem,
     notif_item: CheckMenuItem,
+    smart_popup_item: CheckMenuItem,
     startup_item: CheckMenuItem,
     open_config_item: MenuItem,
     reload_config_item: MenuItem,
@@ -75,6 +77,12 @@ impl TrayController {
             cfg.show_notifications,
             None,
         );
+        let smart_popup_item = CheckMenuItem::new(
+            "Smart Suggestion Popup",
+            true,
+            cfg.smart_popup,
+            None,
+        );
         let startup_item = CheckMenuItem::new(
             "Launch at Windows Startup",
             true,
@@ -87,6 +95,7 @@ impl TrayController {
         settings_submenu.append(&auto_switch_item).map_err(|e| e.to_string())?;
         settings_submenu.append(&online_item).map_err(|e| e.to_string())?;
         settings_submenu.append(&notif_item).map_err(|e| e.to_string())?;
+        settings_submenu.append(&smart_popup_item).map_err(|e| e.to_string())?;
         settings_submenu.append(&startup_item).map_err(|e| e.to_string())?;
         settings_submenu
             .append(&PredefinedMenuItem::separator())
@@ -138,6 +147,7 @@ impl TrayController {
             auto_switch_item,
             online_item,
             notif_item,
+            smart_popup_item,
             startup_item,
             open_config_item,
             reload_config_item,
@@ -158,6 +168,9 @@ impl TrayController {
         }
         if id == self.notif_item.id() {
             return Some(TrayAction::ToggleNotifications);
+        }
+        if id == self.smart_popup_item.id() {
+            return Some(TrayAction::ToggleSmartPopup);
         }
         if id == self.startup_item.id() {
             return Some(TrayAction::ToggleStartup);
@@ -184,6 +197,7 @@ impl TrayController {
         self.auto_switch_item.set_checked(cfg.auto_switch_language);
         self.online_item.set_checked(cfg.online_translit);
         self.notif_item.set_checked(cfg.show_notifications);
+        self.smart_popup_item.set_checked(cfg.smart_popup);
         self.startup_item.set_checked(startup_enabled);
         self.suspend_item.set_checked(suspended);
 
