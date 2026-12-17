@@ -6,19 +6,20 @@
 
 # ⚡ FixLang
 
-### Schluss mit Löschen und Neutippen. Tastaturlayout mit einem Tastendruck korrigieren.
+### Smart. Blitzschnell. Makellos. Tastaturlayout mit einem Tastendruck korrigieren.
 
-**Ultraschnelles, portables Windows-Tool in Rust für sofortige Layout-Korrektur (QWERTZ ↔ QWERTY) und Transliteration in 11 Sprachen.**
+**Ein intelligentes, sofort reagierendes Windows-Tool in Rust, das falsch getippte Layouts (QWERTZ ↔ QWERTY) korrigiert, die Systemsprache umschaltet und 11 Sprachen beherrscht.**
 
 [![GitHub Release](https://img.shields.io/github/v/release/sambar02/fixlang?style=for-the-badge&color=2563EB&label=Download)](https://github.com/sambar02/fixlang/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sambar02/fixlang/total?style=for-the-badge&color=10B981)](https://github.com/sambar02/fixlang/releases)
-[![Size](https://img.shields.io/badge/Size-~1.6%20MB-F59E0B?style=for-the-badge)](https://github.com/sambar02/fixlang/releases/latest)
+[![Speed](https://img.shields.io/badge/Speed-Instant%20Native-F59E0B?style=for-the-badge)](https://github.com/sambar02/fixlang/releases/latest)
+[![Languages](https://img.shields.io/badge/Languages-11%20Built--in-8B5CF6?style=for-the-badge)](https://github.com/sambar02/fixlang/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows)](https://github.com/sambar02/fixlang/releases/latest)
 [![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-000000?style=for-the-badge&logo=rust)](https://www.rust-lang.org/)
 
-### 👇 [**FixLang-Windows-x64.exe herunterladen (Portabel — Keine Installation)**](https://github.com/sambar02/fixlang/releases/latest) 👇
+### 👇 [**FixLang-Windows-x64.exe herunterladen (Sofort startklar — Portabel)**](https://github.com/sambar02/fixlang/releases/latest) 👇
 
-*Läuft leise im System Tray • ~0% CPU • 100% Open Source*
+*Zero-Config Intelligenz • Sofortige Native-Geschwindigkeit • Sauberes Clipboard-Handling*
 
 </div>
 
@@ -26,15 +27,27 @@
 
 
 
-## 😤 Das Problem jedes zweisprachigen Nutzers
+## 🔍 Typische Probleme, die FixLang sofort löst
 
-Man tippt eine ganze Nachricht und sieht `zour` oder `ghbdtn`, weil die falsche Sprache aktiv war.
+Wenn du bei Google schon einmal nach einem dieser Windows-Probleme gesucht hast, ist **FixLang** genau dein Werkzeug:
 
-Löschen unterbricht den Arbeitsfluss, und schwere Tools verbrauchen 150 MB RAM.
+* **Falsch getipptes Tastaturlayout korrigieren ohne neu zu schreiben (zour ➔ your, Y/Z vertauscht):** ein Druck auf Alt + Q korrigiert den gesamten Text sofort.
+* **Tastatur auf Englisch (QWERTY) statt Deutsch (QWERTZ) verstellt:** funktioniert überall — in Chrome, Word, Teams, Discord, Telegram und VS Code.
+* **Tastatursprache in Windows 10 / 11 vergessen umzustellen:** FixLang korrigiert nicht nur den Text, sondern wechselt per Win32 API auch automatisch das Windows-Layout.
+* **Schlanke Alternative zu schweren Layout-Switchern:** keine Verzögerung, keine störenden Popups, volle Kontrolle per Tastenkürzel.
+* **Hybride phonetische Umwandlung (Online + Offline) für 11 Sprachen:** perfekt für mehrsprachige Nutzer, Entwickler und Übersetzer.
 
-**FixLang löst das in 0,1 Sekunden:**
-1. Drücke **`Alt + Q`** — der Text wird sofort korrigiert **und** Windows wechselt automatisch die Sprache.
-2. Drücke **`Alt + W`** — phonetischer Text wird hybrid (**Google + Offline**) umgewandelt.
+---
+
+## 🧠 Wie FixLang unter der Haube funktioniert
+
+Bei jedem Tastendruck durchläuft FixLang in unter 0,1 Sekunden eine präzise 5-stufige Rust-Pipeline:
+
+* **1. Automatische Spracherkennung (Windows KLIDs):** Beim Start liest FixLang die installierten Windows-Tastaturlayouts automatisch aus — ganz ohne Einrichtung.
+* **2. Intelligente Texterfassung & Zwischenablage-Schutz:** Im Smart-Modus (Alt + Q / Alt + W) wird die Markierung oder das gesamte Eingabefeld erfasst, während deine bestehende Zwischenablage geschützt bleibt.
+* **3. Duale Konvertierungs-Engine:** Alt + Q nutzt bidirektionales Tasten-Mapping inkl. Shift, CapsLock und Umlauten (QWERTZ ↔ QWERTY). Alt + W nutzt eine **hybride Transliterations-Engine** (Google 1.5s + sofortiger Offline-Fallback).
+* **4. Intelligenter Token-Schutz (Token Protection):** URLs, E-Mail-Adressen und spezielle Tokens bleiben in gemischten Sätzen unversehrt.
+* **5. Sofortige Ersetzung & Win32 Auto-Sprachwechsel:** Der korrigierte Text wird direkt eingefügt und Windows wechselt automatisch ins richtige Tastaturlayout.
 
 ---
 
@@ -42,19 +55,19 @@ Löschen unterbricht den Arbeitsfluss, und schwere Tools verbrauchen 150 MB RAM.
 
 | Funktion | ⚡ FixLang (Rust) | Übliche Tools |
 | :--- | :---: | :--- |
-| **Dateigröße** | **~1.6 MB** (Eine `.exe`) | 40 MB – 150 MB+ |
-| **Installation** | **Nein** (100% Portabel) | Großer Installer |
+| **Intelligenz & Tempo** | **Natives Rust** (<0,1 Sek.) | Träge Hooks |
 | **Auto-Erkennung** | **Ja** (Windows KLIDs) | Manuelle Einrichtung |
-| **Hybride Transliteration** | **Online + Offline** | Meist fehlend |
-| **Auto-Sprachwechsel** | **Ja** (Win32 API) | Unzuverlässig |
-| **CPU-Auslastung** | **~0.0%** (Native Event Loop) | Hoher RAM-Verbrauch |
+| **Hybride Transliteration** | **Online (Google) + Offline** | Meist fehlend |
+| **Auto-Sprachwechsel** | **Zuverlässige Win32 API** | Unzuverlässig |
+| **Portabilität** | **Eine .exe ~1.6 MB** (Keine Installation) | 40–150 MB+ Installer |
+| **Hintergrundlast** | **~0.0% CPU** (Native Event Loop) | Hoher RAM-Verbrauch |
 
 ---
 
 ## 🚀 30-Sekunden-Schnellstart
 
 1. [`FixLang-Windows-x64.exe`](https://github.com/sambar02/fixlang/releases/latest) **herunterladen**.
-2. **Doppelklicken** — das blaue **`F`**-Symbol erscheint im System Tray.
+2. **Doppelklicken** — das blaue **`F`**-Symbol erscheint im System Tray und erkennt deine Sprache.
 3. Überall **tippen** und die folgenden Kürzel nutzen.
 
 ---
@@ -65,7 +78,7 @@ Löschen unterbricht den Arbeitsfluss, und schwere Tools verbrauchen 150 MB RAM.
 | :--- | :--- | :--- | :---: |
 | `Alt + Q` | **Layout-Fix (Smart)** | Korrigiert Auswahl oder das gesamte Feld | ✅ **Ja** |
 | `Ctrl + Alt + Q` | **Layout-Fix (Auswahl)** | Korrigiert *nur* den markierten Text | ❌ **Nein** |
-| `Alt + W` | **Transliteration (Smart)** | Wandelt phonetischen Text um (Online + Offline) | ✅ **Ja** |
+| `Alt + W` | **Transliteration (Smart)** | Wandelt phonetischen Text um (Google + Offline) | ✅ **Ja** |
 | `Ctrl + Alt + W` | **Transliteration (Auswahl)** | Wandelt *nur* die Auswahl um | ❌ **Nein** |
 
 > 💡 **Tipp:** Rechtsklick auf das Tray-Symbol → **Open `config.json`** → anpassen → **Reload config**.
@@ -93,7 +106,7 @@ FixLang enthält **11 Sprachen**. Wechsel jederzeit über **Tray Icon → Active
 <details>
 <summary><b>📖 Klicken für Schritt-für-Schritt-Beispiele</b></summary>
 
-1. **Ganzer Satz (`Alt + Q`):** `zour` ➔ `your` inkl. automatischem Sprachwechsel.
+1. **Ganzer Satz (`Alt + Q`):** `zour` ➔ `your` inkl. automatischem Windows-Sprachwechsel.
 2. **Einzelnes Wort (`Ctrl + Alt + Q`):** Markiere nur das Wort und drücke `Ctrl + Alt + Q`.
 3. **Phonetisch (`Alt + W`):** Sofortige Online- + Offline-Umwandlung.
 
